@@ -201,7 +201,7 @@
                     'question',
                     () => {
                         loadershow();
-                        ajaxRequest('DELETE', shakhDeleteUrl, {
+                        ajaxRequest('PUT', shakhDeleteUrl, {
                             token: "{{ session()->get('api_token') }}",
                             company_id: "{{ session()->get('company_id') }}",
                             user_id: "{{ session()->get('user_id') }}",
