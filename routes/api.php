@@ -59,6 +59,7 @@ if (!function_exists('getversion')) {
 // New Login API Routes (Public - No auth required)
 Route::controller(LoginController::class)->prefix('auth')->group(function () {
     Route::post('/login', 'login')->name('api.login');
+    Route::post('/google', 'googleLogin')->name('api.google.login');
     Route::post('/logout', 'logout')->name('api.logout');
     Route::post('/forgot-password', 'forgotPassword')->name('api.forgot.password');
 });
@@ -902,7 +903,7 @@ Route::middleware(['checkToken'])->group(function () {
         Route::get('/shakh/{id}', 'show')->name('shakh.show');
         Route::post('/shakh/add', 'store')->name('shakh.store');
         Route::put('/shakh/{id}', 'update')->name('shakh.update');
-        Route::put('/shakh/{id}', 'destroy')->name('shakh.destroy');
+        Route::put('/shakh/delete/{id}', 'destroy')->name('shakh.destroy');
     });
 
     $notificationController = getversion('NotificationController');

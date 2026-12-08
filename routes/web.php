@@ -95,6 +95,7 @@ Route::group(['middleware' => ['CheckSession']], function () {
             Route::controller(AdminLoginController::class)->group(function () {
                 Route::get('/login', 'index')->name('admin.login')->withoutMiddleware([CheckSession::class]);
                 Route::match(['get', 'post'], '/authenticate/{id?}', 'authenticate')->name('admin.authenticate')->withoutMiddleware([CheckSession::class]);
+                Route::post('/google-authenticate', 'googleAuthenticate')->name('admin.google.authenticate')->withoutMiddleware([CheckSession::class]);
                 Route::get('/forgotpassword', 'forgot')->name('admin.forgot')->withoutMiddleware([CheckSession::class]);
                 Route::post('/forgotpassword', 'forgot_password')->name('admin.forgotpassword')->withoutMiddleware([CheckSession::class]);
                 Route::get('/reset/{token}', 'reset_password')->name('admin.resetpassword')->withoutMiddleware([CheckSession::class]);

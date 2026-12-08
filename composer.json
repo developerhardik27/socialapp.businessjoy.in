@@ -10,6 +10,7 @@
         "consoletvs/charts": "^6.6",
         "doctrine/dbal": "^3.7",
         "dompdf/dompdf": "^2.0",
+        "google/apiclient": "^2.18",
         "guzzlehttp/guzzle": "^7.2",
         "intervention/image": "^3.8",
         "intervention/image-laravel": "^1.3",

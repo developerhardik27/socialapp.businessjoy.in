@@ -121,8 +121,13 @@ class AdminLoginController extends Controller
 
     private function proceedWithAuthentication(Request $request, $userid)
     {
-        $response = $this->apiAuthenticate($request,  $userid);
-        $response = $response->getData(true);
+        return $this->establishWebSession($this->apiAuthenticate($request, $userid));
+    }
+
+    // shared session builder for password and google logins
+    private function establishWebSession($authResponse)
+    {
+        $response = $authResponse->getData(true);
 
         if ($response['status'] != '200') {
             return response()->json($response, $response['status']);
@@ -687,6 +692,15 @@ class AdminLoginController extends Controller
             $admin = Auth::guard('admin')->user();
         }   
 
+        return $this->completeAdminAuthentication($request, $admin, $isSuperAdminImpersonation);
+    }
+
+    /**
+     * Shared post-login flow: validate role/status, issue api token, fetch
+     * permissions and record login history. Used by password and Google logins.
+     */
+    private function completeAdminAuthentication(Request $request, $admin, $isSuperAdminImpersonation, $via = 'direct')
+    {
         // Validate role and active status
         if (!in_array($admin->role, [1, 2, 3]) || $admin->is_active != 1) {
             $request->session()->flush();
@@ -701,7 +715,7 @@ class AdminLoginController extends Controller
         if (!$isSuperAdminImpersonation && $admin->web_login != 1) {
             $request->session()->flush();
             Auth::guard('admin')->logout();
-            $this->save_user_login_history($request, 'direct', 'Website login not allowed.');
+            $this->save_user_login_history($request, $via, 'Website login not allowed.');
             return response()->json([
                 'status' => 403,
                 'message' => 'Website login is not allowed for this account. Please use the mobile app.'
@@ -739,7 +753,7 @@ class AdminLoginController extends Controller
                 $isSuperAdminImpersonation ? 'super_api_token' : 'api_token' => null
             ]);
             Auth::guard('admin')->logout();
-            $this->save_user_login_history($request, $isSuperAdminImpersonation ? 'superadmin' : 'direct', 'No permissions assigned.');
+            $this->save_user_login_history($request, $isSuperAdminImpersonation ? 'superadmin' : $via, 'No permissions assigned.');
 
             return response()->json([
                 'status' => 403,
@@ -749,7 +763,7 @@ class AdminLoginController extends Controller
 
         $company_details = company_detail::find($company->company_details_id);
 
-        $this->save_user_login_history($request, $isSuperAdminImpersonation ? 'superadmin' : 'direct', 'Login successful');
+        $this->save_user_login_history($request, $isSuperAdminImpersonation ? 'superadmin' : $via, 'Login successful');
 
         return response()->json([
             'status' => 200,
@@ -780,5 +794,79 @@ class AdminLoginController extends Controller
                 'loggedby' => $isSuperAdminImpersonation ? 'admin' : 'user'
             ]
         ]);
+    }
+
+    /**
+     * Handle Google login for the admin panel.
+     * Verifies the Google id_token the same way as the /api/auth/google API,
+     * then establishes the web session exactly like the password login.
+     */
+    public function googleAuthenticate(Request $request)
+    {
+        // Validate request
+        $validator = Validator::make($request->all(), [
+            'id_token' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 422,
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        // Verify the id_token with Google
+        $payload = null;
+        try {
+            $client = new \Google_Client();
+            $payload = $client->verifyIdToken($request->id_token);
+        } catch (\Exception $e) {
+            Log::error('Google id_token verification error: ' . $e->getMessage());
+            $payload = null;
+        }
+
+        // Validate payload claims
+        $validIssuers = ['accounts.google.com', 'https://accounts.google.com'];
+        if (
+            !$payload
+            || empty($payload['aud']) || $payload['aud'] !== config('services.google.client_id')
+            || empty($payload['iss']) || !in_array($payload['iss'], $validIssuers)
+            || empty($payload['exp']) || $payload['exp'] < time()
+            || empty($payload['email_verified'])
+            || empty($payload['email'])
+        ) {
+            return response()->json([
+                'status' => 401,
+                'message' => 'Google login failed. Please try again.'
+            ], 401);
+        }
+
+        // Find user by verified email (case-insensitive). Never trust the email sent by the client.
+        $email = strtolower(trim($payload['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if (!$user) {
+            return response()->json([
+                'status' => 404,
+                'message' => 'This Gmail is not registered with the Mandal. Please contact your admin.'
+            ], 404);
+        }
+
+        // Check if user is deleted
+        if ($user->is_deleted == 1) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Account has been deleted'
+            ], 403);
+        }
+
+        // Log the user in on the admin guard (same session mechanism as password login)
+        Auth::guard('admin')->loginUsingId($user->id);
+        $admin = Auth::guard('admin')->user();
+
+        $authResponse = $this->completeAdminAuthentication($request, $admin, false, 'google');
+
+        return $this->establishWebSession($authResponse);
     }
 }

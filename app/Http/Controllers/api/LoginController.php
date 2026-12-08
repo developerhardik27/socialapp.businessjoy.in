@@ -78,6 +78,99 @@ class LoginController extends Controller
             ], 403);
         }
 
+        return $this->completeLogin($user, $request, 'direct');
+    }
+
+    /**
+     * Handle Google login API request
+     * Verifies the Google id_token, then logs in an existing user by email.
+     * Never creates new accounts.
+     */
+    public function googleLogin(Request $request)
+    {
+        // Validate request
+        $validator = Validator::make($request->all(), [
+            'id_token' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 422,
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        // Verify the id_token with Google
+        $payload = null;
+        try {
+            $client = new \Google_Client();
+            $payload = $client->verifyIdToken($request->id_token);
+        } catch (\Exception $e) {
+            \Log::error('Google id_token verification error: ' . $e->getMessage());
+            $payload = null;
+        }
+
+        // Validate payload claims
+        $validIssuers = ['accounts.google.com', 'https://accounts.google.com'];
+        if (
+            !$payload
+            || empty($payload['aud']) || $payload['aud'] !== config('services.google.client_id')
+            || empty($payload['iss']) || !in_array($payload['iss'], $validIssuers)
+            || empty($payload['exp']) || $payload['exp'] < time()
+            || empty($payload['email_verified'])
+            || empty($payload['email'])
+        ) {
+            return response()->json([
+                'status' => 401,
+                'message' => 'Google login failed. Please try again.'
+            ], 401);
+        }
+
+        // Find user by verified email (case-insensitive). Never trust the email sent by the app.
+        $email = strtolower(trim($payload['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if (!$user) {
+            return response()->json([
+                'status' => 404,
+                'message' => 'This Gmail is not registered with the Mandal. Please contact your admin.'
+            ], 404);
+        }
+
+        // Check if user is deleted
+        if ($user->is_deleted == 1) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Account has been deleted'
+            ], 403);
+        }
+
+        // Check if user is active
+        if ($user->is_active != 1) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Account is inactive. Please contact support.'
+            ], 403);
+        }
+
+        // Check user role
+        if (!in_array($user->role, [1, 2, 3])) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Unauthorized access'
+            ], 403);
+        }
+
+        return $this->completeLogin($user, $request, 'google');
+    }
+
+    /**
+     * Complete the login process: issue token, end other sessions (one device
+     * per account), record login history and return the login response.
+     */
+    private function completeLogin($user, Request $request, $via)
+    {
         // Generate unique API token
         do {
             $api_token = Str::random(60);
@@ -125,7 +218,7 @@ class LoginController extends Controller
         }
 
         // Record login activity
-        $this->recordLoginActivity($user, $request, 'direct', 'success');
+        $this->recordLoginActivity($user, $request, $via, 'success');
 
         return response()->json([
             'status' => 200,

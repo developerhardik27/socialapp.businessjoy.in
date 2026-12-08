@@ -50,6 +50,7 @@
         }
     </style>
     <script src="https://www.google.com/recaptcha/api.js?render={{ env('RECAPTCHA_SITE_KEY') }}"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
 <body>
@@ -78,6 +79,18 @@
 
                 <a href="{{ route('admin.forgot') }}">Forgot Your Password?</a>
                 <button>Sign In</button>
+
+                <div style="margin: 15px 0 5px; color: #888; font-size: 13px;">or</div>
+
+                <div id="g_id_onload" data-client_id="{{ config('services.google.client_id') }}"
+                    data-callback="handleGoogleCredential" data-auto_prompt="false">
+                </div>
+                <div style="display: flex; justify-content: center;">
+                    <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline"
+                        data-text="sign_in_with" data-shape="rectangular" data-logo_alignment="left"
+                        data-width="250">
+                    </div>
+                </div>
             </form>
         </div>
     </div>
@@ -92,6 +105,40 @@
         function loaderhide() {
             $("#loader-container").hide();
             $(".wrapper").removeClass("blurred-content").addClass("remove-blur");
+        }
+
+        // Google Sign-In callback - receives the id_token and posts it to the server
+        function handleGoogleCredential(response) {
+            loadershow();
+            $('.error-msg').text('');
+            var formData = new FormData();
+            formData.append('id_token', response.credential);
+            formData.append('_token', $('input[name=_token]').first().val());
+
+            $.ajax({
+                type: 'POST',
+                url: "{{ route('admin.google.authenticate') }}",
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    if (response.status == 200) {
+                        window.location = response.redirectUrl;
+                    } else {
+                        $('#error').text(response.message);
+                    }
+                    loaderhide();
+                },
+                error: function(xhr, status, error) {
+                    loaderhide();
+                    console.log(xhr.responseText);
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        $('#error').text(xhr.responseJSON.message);
+                    } else {
+                        $('#error').text('Google login failed. Please try again.');
+                    }
+                }
+            });
         }
 
         $('document').ready(function() {
