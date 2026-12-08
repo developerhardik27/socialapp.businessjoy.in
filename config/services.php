@@ -29,6 +29,11 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
+        // comma-separated list of OAuth client IDs allowed as id_token audience
+        // (web + android + ios). Defaults to the web client id only.
+        'allowed_audiences' => array_filter(
+            array_map('trim', explode(',', env('GOOGLE_ALLOWED_AUDIENCES', env('GOOGLE_CLIENT_ID'))))
+        ),
     ],
 
     'ses' => [

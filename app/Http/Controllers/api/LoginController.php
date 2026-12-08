@@ -115,7 +115,7 @@ class LoginController extends Controller
         $validIssuers = ['accounts.google.com', 'https://accounts.google.com'];
         if (
             !$payload
-            || empty($payload['aud']) || $payload['aud'] !== config('services.google.client_id')
+            || empty($payload['aud']) || !in_array($payload['aud'], config('services.google.allowed_audiences'))
             || empty($payload['iss']) || !in_array($payload['iss'], $validIssuers)
             || empty($payload['exp']) || $payload['exp'] < time()
             || empty($payload['email_verified'])
