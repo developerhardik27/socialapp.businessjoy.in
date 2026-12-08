@@ -48,9 +48,58 @@
         .grecaptcha-badge {
             visibility: hidden !important;
         }
+
+        .google-divider {
+            display: flex;
+            align-items: center;
+            width: 50%;
+            margin: 18px 0 12px;
+            color: #888;
+            font-size: 12px;
+        }
+
+        .google-divider::before,
+        .google-divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .google-divider span {
+            padding: 0 10px;
+        }
+
+        .container a.google-login-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 50%;
+            padding: 10px 15px;
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            background: #fff;
+            color: #3c4043;
+            font-size: 13px;
+            font-weight: 500;
+            text-decoration: none;
+            margin: 0;
+            box-sizing: border-box;
+            transition: box-shadow 0.15s ease;
+        }
+
+        .container a.google-login-btn:hover {
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        @media only screen and (max-width: 479px) {
+            .google-divider,
+            .container a.google-login-btn {
+                width: 100%;
+            }
+        }
     </style>
     <script src="https://www.google.com/recaptcha/api.js?render={{ env('RECAPTCHA_SITE_KEY') }}"></script>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
 <body>
@@ -80,17 +129,17 @@
                 <a href="{{ route('admin.forgot') }}">Forgot Your Password?</a>
                 <button>Sign In</button>
 
-                <div style="margin: 15px 0 5px; color: #888; font-size: 13px;">or</div>
+                <div class="google-divider"><span>or</span></div>
 
-                <div id="g_id_onload" data-client_id="{{ config('services.google.client_id') }}"
-                    data-callback="handleGoogleCredential" data-auto_prompt="false">
-                </div>
-                <div style="display: flex; justify-content: center;">
-                    <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline"
-                        data-text="sign_in_with" data-shape="rectangular" data-logo_alignment="left"
-                        data-width="250">
-                    </div>
-                </div>
+                <a href="{{ route('google.redirect') }}" class="google-login-btn">
+                    <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+                        <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
+                        <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+                        <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.68 9c0-.6.1-1.18.28-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33z"/>
+                        <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59C13.47.9 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
+                    </svg>
+                    Sign in with Google
+                </a>
             </form>
         </div>
     </div>
@@ -105,40 +154,6 @@
         function loaderhide() {
             $("#loader-container").hide();
             $(".wrapper").removeClass("blurred-content").addClass("remove-blur");
-        }
-
-        // Google Sign-In callback - receives the id_token and posts it to the server
-        function handleGoogleCredential(response) {
-            loadershow();
-            $('.error-msg').text('');
-            var formData = new FormData();
-            formData.append('id_token', response.credential);
-            formData.append('_token', $('input[name=_token]').first().val());
-
-            $.ajax({
-                type: 'POST',
-                url: "{{ route('admin.google.authenticate') }}",
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response.status == 200) {
-                        window.location = response.redirectUrl;
-                    } else {
-                        $('#error').text(response.message);
-                    }
-                    loaderhide();
-                },
-                error: function(xhr, status, error) {
-                    loaderhide();
-                    console.log(xhr.responseText);
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        $('#error').text(xhr.responseJSON.message);
-                    } else {
-                        $('#error').text('Google login failed. Please try again.');
-                    }
-                }
-            });
         }
 
         $('document').ready(function() {

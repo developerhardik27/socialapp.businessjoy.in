@@ -7,6 +7,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\admin\HomeController;
 use App\Http\Controllers\admin\AmazonController;
 use App\Http\Controllers\admin\AdminLoginController;
+use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\landing\LandingPageController;
 use App\Http\Controllers\v4_3_2\admin\HrController;
 
@@ -61,6 +62,13 @@ Route::get('/faq', function () {
 })->name('faq')->withoutMiddleware([CheckSession::class]);
 
 Route::post('/new', [LandingPageController::class, 'new'])->name('admin.new')->withoutMiddleware([CheckSession::class]);
+
+// Google OAuth login - server-side redirect flow, central domain only.
+// redirect_uri is fixed via config('services.google.redirect').
+Route::controller(GoogleAuthController::class)->prefix('auth/google')->group(function () {
+    Route::get('/redirect', 'redirect')->name('google.redirect')->withoutMiddleware([CheckSession::class]);
+    Route::get('/callback', 'callback')->name('google.callback')->withoutMiddleware([CheckSession::class]);
+});
 
 Route::group(['middleware' => ['CheckSession']], function () {
     // Your protected routes here...

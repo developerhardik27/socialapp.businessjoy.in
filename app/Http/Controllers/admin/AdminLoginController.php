@@ -125,7 +125,7 @@ class AdminLoginController extends Controller
     }
 
     // shared session builder for password and google logins
-    private function establishWebSession($authResponse)
+    public function establishWebSession($authResponse)
     {
         $response = $authResponse->getData(true);
 
@@ -699,7 +699,7 @@ class AdminLoginController extends Controller
      * Shared post-login flow: validate role/status, issue api token, fetch
      * permissions and record login history. Used by password and Google logins.
      */
-    private function completeAdminAuthentication(Request $request, $admin, $isSuperAdminImpersonation, $via = 'direct')
+    public function completeAdminAuthentication(Request $request, $admin, $isSuperAdminImpersonation, $via = 'direct')
     {
         // Validate role and active status
         if (!in_array($admin->role, [1, 2, 3]) || $admin->is_active != 1) {
