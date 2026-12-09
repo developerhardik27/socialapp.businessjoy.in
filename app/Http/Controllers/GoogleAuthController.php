@@ -97,7 +97,7 @@ class GoogleAuthController extends Controller
         // find the user by the verified email — same lookup as the password
         // login, preferring a non-deleted row when duplicates share this email
         $email = trim($payload['email']);
-        $user = User::where('email', $email)->orderBy('is_deleted')->orderBy('id')->first();
+        $user = User::where('email', $email)->orderByRaw('COALESCE(is_deleted, 0)')->orderBy('id')->first();
 
         if (!$user) {
             return $fail('This Gmail is not registered with the Mandal. Please contact your admin.');

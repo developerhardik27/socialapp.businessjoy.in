@@ -133,7 +133,7 @@ class LoginController extends Controller
         // can never shadow the active account. Never trust the email sent by the app.
         $email = trim($payload['email']);
 
-        $user = User::where('email', $email)->orderBy('is_deleted')->orderBy('id')->first();
+        $user = User::where('email', $email)->orderByRaw('COALESCE(is_deleted, 0)')->orderBy('id')->first();
 
         if (!$user) {
             return response()->json([
