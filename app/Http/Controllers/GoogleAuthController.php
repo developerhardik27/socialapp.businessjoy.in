@@ -94,16 +94,16 @@ class GoogleAuthController extends Controller
             return $fail('Google login failed. Please try again.');
         }
 
-        // find the user by the verified email (case-insensitive)
-        $email = strtolower(trim($payload['email']));
-        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        // find the user by the verified email — same lookup as password login,
+        // preferring the non-deleted row when duplicates share this email
+        $email = trim($payload['email']);
+        $user = User::where('email', $email)->where('is_deleted', 0)->first();
 
         if (!$user) {
+            if (User::where('email', $email)->exists()) {
+                return $fail('Account has been deleted');
+            }
             return $fail('This Gmail is not registered with the Mandal. Please contact your admin.');
-        }
-
-        if ($user->is_deleted == 1) {
-            return $fail('Account has been deleted');
         }
 
         // log in on the admin guard and run the standard post-login flow

@@ -127,23 +127,26 @@ class LoginController extends Controller
             ], 401);
         }
 
-        // Find user by verified email (case-insensitive). Never trust the email sent by the app.
-        $email = strtolower(trim($payload['email']));
-        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        // Find user by verified email — same lookup as auth/login.
+        // Never trust the email sent by the app.
+        $email = trim($payload['email']);
+
+        // Prefer the non-deleted row when duplicates share this email
+        $user = User::where('email', $email)->where('is_deleted', 0)->first();
 
         if (!$user) {
+            // No active row — check if only a deleted/duplicate row exists
+            if (User::where('email', $email)->exists()) {
+                return response()->json([
+                    'status' => 403,
+                    'message' => 'Account has been deleted'
+                ], 403);
+            }
+
             return response()->json([
                 'status' => 404,
                 'message' => 'This Gmail is not registered with the Mandal. Please contact your admin.'
             ], 404);
-        }
-
-        // Check if user is deleted
-        if ($user->is_deleted == 1) {
-            return response()->json([
-                'status' => 403,
-                'message' => 'Account has been deleted'
-            ], 403);
         }
 
         // Check if user is active
