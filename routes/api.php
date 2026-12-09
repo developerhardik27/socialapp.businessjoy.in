@@ -975,6 +975,7 @@ Route::middleware(['checkToken'])->group(function () {
         Route::get('/donor/edit/{id}', 'edit')->name('donor.edit');
         Route::put('/updatedonor/{id}', 'update')->name('donor.update');
         Route::put('/deletedonor/{id}', 'destory')->name('donor.destroy');
+        Route::put('/donor/status/{id}', 'updateStatus')->name('donor.status');
     });
 
     $postController = getversion('PostController');

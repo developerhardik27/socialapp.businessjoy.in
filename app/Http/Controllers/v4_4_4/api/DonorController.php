@@ -45,20 +45,70 @@ class DonorController extends commonController
         $this->donestiontypeModel = $this->getmodel('Donestiontype');
        
     }
+    /**
+     * Admin = can see all donation data (alldata permission).
+     */
+    private function isAdmin()
+    {
+        return ($this->rp['societymodule']['donation']['alldata'] ?? 0) == 1;
+    }
+
+    private function forbidden()
+    {
+        return response()->json(['status' => 403, 'message' => 'You are Unauthorized'], 403);
+    }
+
+    /**
+     * Adder display name from the master users table (cross-database).
+     */
+    private function creatorNames(array $userIds)
+    {
+        return User::whereIn('id', array_filter($userIds))
+            ->get()
+            ->mapWithKeys(fn($u) => [$u->id => trim($u->firstname . ' ' . $u->lastname)]);
+    }
+
     public function index(Request $request)
     {
         if ($this->rp['societymodule']['donation']['view'] != 1) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
-        
+
+        $isAdmin = $this->isAdmin();
+
         $donors = $this->donorModel::leftjoin('donestion_type', 'donor.donation_type_id', '=', 'donestion_type.id')->leftjoin('family_person', 'donor.familyPersonId', '=', 'family_person.id')->where('donor.is_deleted', 0);
-        
-        if ($this->rp['societymodule']['donation']['alldata'] != 1) {
-            $donors = $donors->where('donor.created_by', $this->userId);
+
+        if ($isAdmin) {
+            // Admins see everything; ?status= filter is admin-only
+            if ($request->filled('status')) {
+                $donors = $donors->where('donor.status', $request->status);
+            }
+        } else {
+            // Members: all approved rows + their own pending/rejected rows
+            $donors = $donors->where(function ($q) {
+                $q->where('donor.status', 'approved')
+                    ->orWhere('donor.created_by', $this->userId);
+            });
         }
-        $donors = $donors->select('donor.*', 'donestion_type.name as donation_type_name', 'family_person.full_name as family_person_name');
+
+        if ($request->filled('category')) {
+            $donors = $donors->where('donor.category', $request->category);
+        }
+
+        if ($isAdmin) {
+            $donors = $donors->select('donor.*', 'donestion_type.name as donation_type_name', 'family_person.full_name as family_person_name');
+        } else {
+            // Members get limited fields only - no mobile or email
+            $donors = $donors->select('donor.id', 'donor.first_name', 'donor.last_name', 'donor.surname', 'donestion_type.name as donation_type_name', 'donor.donate_date', 'donor.amount', 'donor.category', 'donor.status');
+        }
+
         $donors = $donors->get();
-        
+
+        if ($isAdmin && $donors->isNotEmpty()) {
+            $names = $this->creatorNames($donors->pluck('created_by')->all());
+            $donors->each(fn($d) => $d->created_by_name = $names[$d->created_by] ?? null);
+        }
+
          if ($donors->isEmpty()) {
             return DataTables::of($donors)
                 ->with([
@@ -94,6 +144,9 @@ class DonorController extends commonController
             return $this->successresponse(422, 'message', $validated->errors()->first());
         }
         
+        $category = in_array($request->category, ['regular', 'jamanvar']) ? $request->category : 'regular';
+        $status = $this->isAdmin() ? 'approved' : 'pending';
+
         $donor = $this->donorModel::create([
             'amount' => $request->amount,
             'familyPersonId' => $request->familyPersonId,
@@ -104,12 +157,14 @@ class DonorController extends commonController
             'mobile' => $request->mobile,
             'donate_date' => $request->donate_date,
             'donation_type_id' => $request->donation_type_id,
+            'category' => $category,
+            'status' => $status,
             'created_by' => $this->userId,
         ]);
         if(!$donor){
             return $this->successresponse(500, 'message', 'Donor not created');
         }
-        return $this->successresponse(200, 'message', 'Donor created successfully');
+        return $this->successresponse(200, 'message', 'Donor created successfully', 'data', ['status' => $status]);
     }
     
     public function show($id)
@@ -129,25 +184,28 @@ class DonorController extends commonController
     
     public function edit($id)
     {
-        if ($this->rp['societymodule']['donation']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
+        if ($this->rp['societymodule']['donation']['edit'] != 1 || !$this->isAdmin()) {
+            return $this->forbidden();
         }
-        
+
         $donor = $this->donorModel::leftjoin('donestion_type', 'donor.donation_type_id', '=', 'donestion_type.id')->leftjoin('family_person', 'donor.familyPersonId', '=', 'family_person.id')->where('donor.id', $id)->select('donor.*', 'donestion_type.name as donation_type_name', 'family_person.full_name as family_person_name')->first();
-        
+
         if(!$donor){
             return $this->errorresponse(404, 'message', 'No such donor found!');
         }
-        
+
+        // donor.* already carries category/status/created_by; add the adder's name
+        $donor->created_by_name = $this->creatorNames([$donor->created_by])[$donor->created_by] ?? null;
+
         return $this->successresponse(200, 'data', $donor);
     }
     
     public function update(Request $request, $id)
     {
-        if ($this->rp['societymodule']['donation']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
+        if ($this->rp['societymodule']['donation']['edit'] != 1 || !$this->isAdmin()) {
+            return $this->forbidden();
         }
-        
+
         $validated = Validator::make($request->all(), [
             'amount' => 'required|numeric',
             'first_name' => 'required|string',
@@ -156,19 +214,20 @@ class DonorController extends commonController
             'mobile' => 'required',
             'donate_date' => 'required|date',
             'donation_type_id' => 'required|integer',
+            'category' => 'nullable|in:regular,jamanvar',
         ]);
-        
+
         if ($validated->fails()) {
             return $this->successresponse(422, 'message', $validated->errors()->first());
         }
-        
+
         $donor = $this->donorModel::find($id);
-        
+
         if(!$donor){
             return $this->errorresponse(404, 'message', 'No such donor found!');
         }
-        
-        $donor->update([
+
+        $updateData = [
             'amount' => $request->amount,
             'familyPersonId' => $request->familyPersonId,
             'first_name' => $request->first_name,
@@ -179,7 +238,14 @@ class DonorController extends commonController
             'donate_date' => $request->donate_date,
             'donation_type_id' => $request->donation_type_id,
             'updated_by' => $this->userId,
-        ]);
+        ];
+
+        // admin can move a donation between the two lists
+        if ($request->filled('category')) {
+            $updateData['category'] = $request->category;
+        }
+
+        $donor->update($updateData);
         
         if(!$donor){
             return $this->errorresponse(500, 'message', 'Donor not updated!');
@@ -190,22 +256,55 @@ class DonorController extends commonController
     
     public function destory($id)
     {
-        if ($this->rp['societymodule']['donation']['delete'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
+        if ($this->rp['societymodule']['donation']['delete'] != 1 || !$this->isAdmin()) {
+            return $this->forbidden();
         }
-        
+
         $donor = $this->donorModel::find($id);
-        
+
         if(!$donor){
             return $this->errorresponse(404, 'message', 'No such donor found!');
         }
-        
+
         $donor->update([
             'is_deleted' => 1,
             'updated_by' => $this->userId,
         ]);
-        
+
         return $this->successresponse(200, 'message', 'Donor deleted successfully.');
+    }
+
+    /**
+     * Approve or reject a donation - admin only.
+     * PUT /api/donor/status/{id}  body: status = approved|rejected
+     */
+    public function updateStatus(Request $request, $id)
+    {
+        if (!$this->isAdmin()) {
+            return $this->forbidden();
+        }
+
+        $validated = Validator::make($request->all(), [
+            'status' => 'required|in:approved,rejected',
+        ]);
+
+        if ($validated->fails()) {
+            return $this->successresponse(422, 'message', $validated->errors()->first());
+        }
+
+        $donor = $this->donorModel::find($id);
+
+        if (!$donor) {
+            return $this->errorresponse(404, 'message', 'No such donor found!');
+        }
+
+        $donor->update([
+            'status' => $request->status,
+            'approved_by' => $this->userId,
+            'updated_by' => $this->userId,
+        ]);
+
+        return $this->successresponse(200, 'message', 'Donation ' . $request->status . ' successfully.', 'data', ['status' => $request->status]);
     }
     public function donationTypes(Request $request)
     {
