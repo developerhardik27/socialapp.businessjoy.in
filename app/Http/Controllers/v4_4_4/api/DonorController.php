@@ -70,9 +70,9 @@ class DonorController extends commonController
 
     public function index(Request $request)
     {
-        if ($this->rp['societymodule']['donation']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // All logged-in members can list donations.
+        // Members: approved rows + their own pending/rejected (limited fields).
+        // Admins (alldata): everything with all fields.
 
         $isAdmin = $this->isAdmin();
 
@@ -126,9 +126,8 @@ class DonorController extends commonController
     }
     public function store(Request $request)
     {
-        if ($this->rp['societymodule']['donation']['add'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // All logged-in members can add a donation.
+        // Admin adds -> approved; member adds -> pending.
         // dd($request->all());
         $validated = Validator::make($request->all(), [
             'amount' => 'required|numeric',
@@ -169,9 +168,9 @@ class DonorController extends commonController
     
     public function show($id)
     {
-        if ($this->rp['societymodule']['donation']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // if ($this->rp['societymodule']['donation']['view'] != 1) {
+        //     return $this->successresponse(500, 'message', 'You are Unauthorized');
+        // }
         
         $donor = $this->donorModel::leftjoin('donestion_type', 'donor.donation_type_id', '=', 'donestion_type.id')->leftjoin('family_person', 'donor.familyPersonId', '=', 'family_person.id')->select('donor.*', 'donestion_type.name as donation_type_name', 'family_person.full_name as family_person_name')->find($id);
         
@@ -184,9 +183,9 @@ class DonorController extends commonController
     
     public function edit($id)
     {
-        if ($this->rp['societymodule']['donation']['edit'] != 1 || !$this->isAdmin()) {
-            return $this->forbidden();
-        }
+        // if ($this->rp['societymodule']['donation']['edit'] != 1 || !$this->isAdmin()) {
+        //     return $this->forbidden();
+        // }
 
         $donor = $this->donorModel::leftjoin('donestion_type', 'donor.donation_type_id', '=', 'donestion_type.id')->leftjoin('family_person', 'donor.familyPersonId', '=', 'family_person.id')->where('donor.id', $id)->select('donor.*', 'donestion_type.name as donation_type_name', 'family_person.full_name as family_person_name')->first();
 
