@@ -1514,6 +1514,95 @@ class FamilyPersonController extends commonController
             return $this->successresponse(500, 'message', 'Something went wrong while deleting account');
         }
     }
+
+    /**
+     * Permission check for member id settings (societymodule.memberidsettings).
+     */
+    private function hasMemberIdSettingsPermission($action)
+    {
+        return ($this->rp['societymodule']['memberidsettings'][$action] ?? 0) == 1;
+    }
+
+    /**
+     * Read the member id settings row (single row per company DB).
+     */
+    private function memberIdSettingsRow()
+    {
+        $settings = DB::connection('dynamic_connection')->table('member_id_settings')->first();
+
+        if (!$settings) {
+            DB::connection('dynamic_connection')->table('member_id_settings')->insertOrIgnore([
+                'id'               => 1,
+                'member_id_prefix' => 'SNM_',
+                'member_id_next'   => 1,
+                'member_id_digits' => 2,
+            ]);
+            $settings = DB::connection('dynamic_connection')->table('member_id_settings')->first();
+        }
+
+        return $settings;
+    }
+
+    private function memberIdSettingsPayload($settings)
+    {
+        return [
+            'prefix'      => $settings->member_id_prefix,
+            'next_number' => (int) $settings->member_id_next,
+            'digits'      => (int) $settings->member_id_digits,
+            'next_id'     => $settings->member_id_prefix . str_pad($settings->member_id_next, $settings->member_id_digits, '0', STR_PAD_LEFT),
+        ];
+    }
+
+    /**
+     * GET /api/memberidsettings - admin only.
+     */
+    public function memberIdSettings(Request $request)
+    {
+        if (!$this->hasMemberIdSettingsPermission('show')) {
+            return response()->json(['status' => 403, 'message' => 'You are Unauthorized'], 403);
+        }
+
+        return $this->successresponse(200, 'data', $this->memberIdSettingsPayload($this->memberIdSettingsRow()));
+    }
+
+    /**
+     * PUT /api/memberidsettings - admin only.
+     * Body: prefix, next_number, digits
+     */
+    public function updateMemberIdSettings(Request $request)
+    {
+        if (!$this->hasMemberIdSettingsPermission('edit')) {
+            return response()->json(['status' => 403, 'message' => 'You are Unauthorized'], 403);
+        }
+
+        $validated = Validator::make($request->all(), [
+            'prefix'      => 'required|string|min:1|max:10|regex:/^[A-Za-z0-9_-]+$/',
+            'next_number' => 'required|integer|min:1',
+            'digits'      => 'required|integer|min:1|max:6',
+        ]);
+
+        if ($validated->fails()) {
+            return $this->successresponse(422, 'message', $validated->errors()->first());
+        }
+
+        $settings = $this->memberIdSettingsRow();
+        $nextId = $request->prefix . str_pad($request->next_number, $request->digits, '0', STR_PAD_LEFT);
+
+        // Reject if the resulting next_id already exists on a family person
+        if ($this->familyPersonModel::where('member_id', $nextId)->exists()) {
+            return $this->successresponse(422, 'message', "{$nextId} is already used. Pick a higher number.");
+        }
+
+        DB::connection('dynamic_connection')->table('member_id_settings')
+            ->where('id', $settings->id)
+            ->update([
+                'member_id_prefix' => $request->prefix,
+                'member_id_next'   => $request->next_number,
+                'member_id_digits' => $request->digits,
+            ]);
+
+        return $this->successresponse(200, 'data', $this->memberIdSettingsPayload($this->memberIdSettingsRow()));
+    }
 }
 
 

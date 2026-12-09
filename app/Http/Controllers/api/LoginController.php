@@ -256,6 +256,19 @@ class LoginController extends Controller
             $company_details = company_detail::find($company->company_details_id);
         }
 
+        // Member ID of the user's linked family person (company DB)
+        $member_id = null;
+        if ($user->family_person_id) {
+            try {
+                $member_id = DB::connection('dynamic_connection')
+                    ->table('family_person')
+                    ->where('id', $user->family_person_id)
+                    ->value('member_id');
+            } catch (\Exception $e) {
+                $member_id = null;
+            }
+        }
+
         // Record login activity
         $this->recordLoginActivity($user, $request, $via, 'success');
 
@@ -275,6 +288,7 @@ class LoginController extends Controller
                     'default_module' => $user->default_module,
                     'default_page' => $user->default_page,
                     'family_person_id' => $user->family_person_id,
+                    'member_id' => $member_id,
                 ],
                 'company' => [
                     'id' => $company->id,

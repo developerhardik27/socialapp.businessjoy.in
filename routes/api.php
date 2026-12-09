@@ -895,6 +895,8 @@ Route::middleware(['checkToken'])->group(function () {
         Route::put('/updatefamily/{id}', 'familyUpdate')->name('family.update');
         Route::put('/deletefamily/{id}', 'familyDestroy')->name('family.destroy');
         Route::put('/deleteaccount', 'deleteaccount')->name('user.deleteaccount');
+        Route::get('/memberidsettings', 'memberIdSettings')->name('memberidsettings.show');
+        Route::put('/memberidsettings', 'updateMemberIdSettings')->name('memberidsettings.update');
     });
 
     $shakhController = getversion('ShakhController');

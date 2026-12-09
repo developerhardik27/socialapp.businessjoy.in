@@ -166,6 +166,7 @@ class userController extends commonController
             "memberdashboard" => ["show" ,"add" ,"view" ,"edit" ,"delete" ,"alldata" ],
             "member" => ["show" ,"add" ,"view" ,"edit" ,"delete" ,"alldata" ],
             "familymembers" => ["show" ,"add" ,"view" ,"edit" ,"delete" ,"alldata" ],
+            "memberidsettings" => ["show" ,"add" ,"view" ,"edit" ,"delete" ,"alldata" ],
 
             "karobaridashboard" => ["show" ,"add" ,"view" ,"edit" ,"delete" ,"alldata" ],
             "karobarimember" => ["show" ,"add" ,"view" ,"edit" ,"delete" ,"alldata" ],

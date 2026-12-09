@@ -1606,6 +1606,7 @@ class versionupdateController extends commonController
                                                 "memberdashboard" => ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0],
                                                 "member" => ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0],
                                                 "familymembers" => ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0],
+                                                "memberidsettings" => ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0],
                                                 "karobaridashboard" => ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0],
                                                 "karobarimember" => ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0],
                                                 "karobarimeeting" => ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0],
@@ -1647,7 +1648,9 @@ class versionupdateController extends commonController
                                         if(!isset($jsonrp['societymodule']['eventlike'])) {
                                             $jsonrp['societymodule']['eventlike'] = ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];
                                         }
-                                        
+                                        if(!isset($jsonrp['societymodule']['memberidsettings'])) {
+                                            $jsonrp['societymodule']['memberidsettings'] = ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];
+                                        }
                                         
                                         // Encode updated permissions back to JSON
                                         $updatedRpJson = json_encode($jsonrp);

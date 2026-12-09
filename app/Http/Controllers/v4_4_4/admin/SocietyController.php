@@ -106,6 +106,11 @@ class SocietyController extends Controller
         return view($this->version . '.admin.Society.memberupdateform', ['company_id' => Session::get('company_id'), 'edit_id' => $id]);
     }
 
+    public function memberidsettings()
+    {
+        return view($this->version . '.admin.Society.memberidsettings');
+    }
+
     // ---------------- Biodata ----------------
     public function biodata()
     {

@@ -8407,6 +8407,47 @@
                                                 </tr>
                                             @endif
 
+                                            {{-- ── Member ID Settings ── --}}
+                                            @if (session('user_permissions.societymodule.memberidsettings.add') == '1' || $user_id == 1)
+                                                <tr id="memberidsettings">
+                                                    <td>Member ID Settings</td>
+                                                    <td>
+                                                        <input type="checkbox" class="clickmenu" data-value='memberidsettings'
+                                                            id="showmemberidsettingsmenu" name="showmemberidsettingsmenu" value="1">
+                                                    </td>
+                                                    <td>
+                                                        @if (session('user_permissions.societymodule.memberidsettings.add') == '1' || $user_id == 1)
+                                                            <input type="checkbox" class="clicksubmenu" data-value='showmemberidsettingsmenu'
+                                                                id="addmemberidsettings" name="addmemberidsettings" value="1">
+                                                        @else - @endif
+                                                    </td>
+                                                    <td>
+                                                        @if (session('user_permissions.societymodule.memberidsettings.view') == '1' || $user_id == 1)
+                                                            <input type="checkbox" class="clicksubmenu" data-value='showmemberidsettingsmenu'
+                                                                id="viewmemberidsettings" name="viewmemberidsettings" value="1">
+                                                        @else - @endif
+                                                    </td>
+                                                    <td>
+                                                        @if (session('user_permissions.societymodule.memberidsettings.edit') == '1' || $user_id == 1)
+                                                            <input type="checkbox" class="clicksubmenu" data-value='showmemberidsettingsmenu'
+                                                                id="editmemberidsettings" name="editmemberidsettings" value="1">
+                                                        @else - @endif
+                                                    </td>
+                                                    <td>
+                                                        @if (session('user_permissions.societymodule.memberidsettings.delete') == '1' || $user_id == 1)
+                                                            <input type="checkbox" class="clicksubmenu" data-value='showmemberidsettingsmenu'
+                                                                id="deletememberidsettings" name="deletememberidsettings" value="1">
+                                                        @else - @endif
+                                                    </td>
+                                                    <td>
+                                                        @if (session('user_permissions.societymodule.memberidsettings.alldata') == '1' || $user_id == 1)
+                                                            <input type="checkbox" class="clicksubmenu" data-value='showmemberidsettingsmenu'
+                                                                id="alldatamemberidsettings" name="alldatamemberidsettings" value="1">
+                                                        @else - @endif
+                                                    </td>
+                                                </tr>
+                                            @endif
+
                                             {{-- ── Karobari Dashboard ── --}}
                                             @if (session('user_permissions.societymodule.karobaridashboard.add') == '1' || $user_id == 1)
                                                 <tr id="karobaridashboard">

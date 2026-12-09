@@ -520,6 +520,9 @@ Route::group(['middleware' => ['CheckSession']], function () {
                 Route::get('/society/Member', 'member')->name('admin.societymember')->middleware('checkPermission:societymodule,member,show');
                 Route::get('/society/EditMember/{id}', 'memberedit')->name('admin.editsocietymember')->middleware('checkPermission:societymodule,member,edit');
 
+                // member id settings route
+                Route::get('/society/MemberIdSettings', 'memberidsettings')->name('admin.societymemberidsettings')->middleware('checkPermission:societymodule,memberidsettings,show');
+
                 // biodata route
                 Route::get('/society/Biodata', 'biodata')->name('admin.societybiodata')->middleware('checkPermission:societymodule,familymembers,show');
                 Route::get('/society/AddNewBiodata', 'biodatacreate')->name('admin.addsocietybiodata')->middleware('checkPermission:societymodule,familymembers,add');

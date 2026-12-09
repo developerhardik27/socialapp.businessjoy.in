@@ -856,6 +856,14 @@
                                     </a>
                                 </li>
                             @endif
+                            @if (session('user_permissions.societymodule.memberidsettings.show') == '1')
+                                <li class="{{ request()->routeIs('admin.societymemberidsettings') ? 'active' : '' }}">
+                                    <a href="{{ route('admin.societymemberidsettings') }}" class="iq-waves-effect">
+                                        <i class="ri-user-settings-line"></i>
+                                        <span>Member ID Settings</span>
+                                    </a>
+                                </li>
+                            @endif
                             @if (session('user_permissions.societymodule.karobarimember.show') == '1')
                                 <li class="{{ request()->routeIs('admin.societykarobarimember') ? 'active' : '' }}">
                                     <a href="{{ route('admin.societykarobarimember') }}" class="iq-waves-effect">
