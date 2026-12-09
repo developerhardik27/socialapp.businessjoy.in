@@ -111,6 +111,15 @@ class LoginController extends Controller
             $payload = null;
         }
 
+        // Debug log: what the app sent and what Google returned
+        \Log::info('Google login attempt', [
+            'request_data' => $request->except('id_token'),
+            'token_aud' => $payload['aud'] ?? null,
+            'token_iss' => $payload['iss'] ?? null,
+            'token_email' => $payload['email'] ?? null,
+            'token_email_verified' => $payload['email_verified'] ?? null,
+        ]);
+
         // Validate payload claims
         $validIssuers = ['accounts.google.com', 'https://accounts.google.com'];
         if (
@@ -133,7 +142,25 @@ class LoginController extends Controller
         // can never shadow the active account. Never trust the email sent by the app.
         $email = trim($payload['email']);
 
+        // Debug log: every users row matching this email (shows duplicates)
+        \Log::info('Google login - user rows matching email', [
+            'email' => $email,
+            'rows' => User::where('email', $email)
+                ->get(['id', 'email', 'company_id', 'role', 'is_active', 'is_deleted'])
+                ->toArray(),
+        ]);
+
         $user = User::where('email', $email)->orderByRaw('COALESCE(is_deleted, 0)')->orderBy('id')->first();
+
+        // Debug log: which row was selected
+        \Log::info('Google login - selected user', $user ? [
+            'id' => $user->id,
+            'email' => $user->email,
+            'company_id' => $user->company_id,
+            'role' => $user->role,
+            'is_active' => $user->is_active,
+            'is_deleted' => $user->is_deleted,
+        ] : ['selected' => null]);
 
         if (!$user) {
             return response()->json([
@@ -194,6 +221,14 @@ class LoginController extends Controller
                 'message' => 'Company not found'
             ], 404);
         }
+
+        // Debug log: which company database was selected
+        \Log::info('Login - company database selected', [
+            'via' => $via,
+            'user_id' => $user->id,
+            'company_id' => $company->id,
+            'dbname' => $company->dbname,
+        ]);
 
         // Switch to company database
         config(['database.connections.dynamic_connection.database' => $company->dbname]);
