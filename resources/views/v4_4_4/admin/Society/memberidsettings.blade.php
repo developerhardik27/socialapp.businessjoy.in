@@ -45,6 +45,13 @@
                     <label class="form-label" for="next_id">Next Member ID:</label>
                     <input type="text" class="form-control" id="next_id" readonly />
                 </div>
+                <div class="col-sm-12 mb-2">
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" id="enabled" value="1" checked>
+                        <label class="custom-control-label" for="enabled">Member ID auto-assign enabled</label>
+                    </div>
+                    <small class="text-muted">When off, new persons get no member ID and the counter is not used up.</small>
+                </div>
                 <div class="col-sm-12">
                     <button type="submit" data-toggle="tooltip" data-placement="bottom"
                         data-original-title="Update" class="btn btn-primary float-right my-0">Save</button>
@@ -85,6 +92,7 @@
                             $('#next_number').val(response.data.next_number);
                             $('#digits').val(response.data.digits);
                             $('#next_id').val(response.data.next_id);
+                            $('#enabled').prop('checked', !!response.data.enabled);
                         } else {
                             Toast.fire({
                                 icon: "error",
@@ -106,7 +114,8 @@
                 event.preventDefault();
                 loadershow();
                 $('.error-msg').text('');
-                ajaxRequest('PUT', "{{ route('memberidsettings.update') }}", $(this).serialize())
+                var formdata = $(this).serialize() + '&enabled=' + ($('#enabled').is(':checked') ? 1 : 0);
+                ajaxRequest('PUT', "{{ route('memberidsettings.update') }}", formdata)
                     .done(function(response) {
                         if (response.status == 200 && response.data) {
                             $('#next_id').val(response.data.next_id);

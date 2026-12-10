@@ -126,8 +126,9 @@ class KarobarimeetingController extends commonController
             return $this->successresponse(500, 'message', 'Failed to create meeting');
         }
         try {
+            $body = $meeting->meeting_name . ' · ' . $meeting->meeting_date . ' ' . $meeting->meeting_time_from . ' · ' . $this->meetingPlace($meeting);
             (new \App\Services\NotificationService($this->companyId, $this->userId))
-                ->notifyKarobariMembers('karobari_meeting', 'New Karobari Meeting', $meeting->meeting_name, 'karobari_meeting', $meeting->id);
+                ->notifyKarobariMembersAndAdmins('karobari_meeting', 'New karobari meeting', $body, 'karobari_meeting', $meeting->id);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Notification failed: ' . $e->getMessage());
         }
@@ -196,7 +197,10 @@ class KarobarimeetingController extends commonController
         if(!$meeting){
             return $this->successresponse(404, 'message', 'Meeting not found');
         }
-        
+
+        $oldDate = $meeting->meeting_date;
+        $oldTimeFrom = $meeting->meeting_time_from;
+
         $meeting->update([
             'meeting_name' => $request->meeting_name,
             'meeting_date' => $request->meeting_date,
@@ -212,9 +216,23 @@ class KarobarimeetingController extends commonController
             'updated_by' => $this->userId
         ]);
 
+        $dateTimeChanged = $oldDate != $meeting->meeting_date || $oldTimeFrom != $meeting->meeting_time_from;
+        if ($dateTimeChanged) {
+            // reminders must follow the new meeting time
+            $meeting->update([
+                'reminder_24h_sent_at' => null,
+                'reminder_4h_sent_at'  => null,
+            ]);
+        }
+
         try {
-            (new \App\Services\NotificationService($this->companyId, $this->userId))
-                ->notifyKarobariMembers('karobari_meeting_edited', 'Karobari Meeting Updated', $meeting->meeting_name, 'karobari_meeting', $meeting->id);
+            $service = new \App\Services\NotificationService($this->companyId, $this->userId);
+            if ($dateTimeChanged) {
+                $body = $meeting->meeting_name . ' · ' . $meeting->meeting_date . ' ' . $meeting->meeting_time_from . ' · ' . $this->meetingPlace($meeting);
+                $service->notifyKarobariMembersAndAdmins('karobari_meeting_changed', 'Karobari meeting changed', $body, 'karobari_meeting', $meeting->id);
+            } else {
+                $service->notifyKarobariMembersAndAdmins('karobari_meeting_edited', 'Karobari Meeting Updated', $meeting->meeting_name, 'karobari_meeting', $meeting->id);
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Notification failed: ' . $e->getMessage());
         }
@@ -236,6 +254,19 @@ class KarobarimeetingController extends commonController
             'updated_by' =>$this->userId
         ]);
         return $this->successresponse(200, 'message', 'Meeting deleted successfully');
+    }
+
+    /**
+     * "building_name, landmark, area" — non-empty parts joined for notification bodies.
+     */
+    private function meetingPlace($meeting)
+    {
+        $place = implode(', ', array_filter([
+            trim((string) $meeting->building_name),
+            trim((string) $meeting->landmark),
+            trim((string) $meeting->area),
+        ]));
+        return $place !== '' ? $place : 'Not set';
     }
     
     // Attendance Methods

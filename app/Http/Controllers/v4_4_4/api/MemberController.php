@@ -215,6 +215,20 @@ class MemberController extends commonController
 
             if ($familyperson) {
 
+                // Admin-provided member_id (manual assignment / correction; ignored for non-admins)
+                $manualMemberId = trim((string) ($request->member_id ?? ''));
+                if ($manualMemberId !== '' && ($this->rp['societymodule']['memberidsettings']['edit'] ?? 0) == 1) {
+                    if (strlen($manualMemberId) > 30) {
+                        return $this->successresponse(422, 'message', 'member_id must be 30 characters or less.');
+                    }
+                    if ($this->familyPersonModel::where('member_id', $manualMemberId)
+                            ->where('id', '!=', $familyperson->id)->exists()) {
+                        return $this->successresponse(422, 'message', "{$manualMemberId} is already used.");
+                    }
+                    $personData['member_id'] = $manualMemberId;
+                    $familyperson->memberIdManual = true;
+                }
+
                 $familyperson->update($personData);
 
                 // Update user

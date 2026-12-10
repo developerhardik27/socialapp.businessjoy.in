@@ -84,6 +84,32 @@ class NotificationService
     }
 
     /**
+     * Notify all Karobari members AND all admins (role = 1) of this company.
+     * A user who is both is only notified once (deduped in createAndPush).
+     */
+    public function notifyKarobariMembersAndAdmins(string $type, string $title, string $body, string $itemType, $itemId)
+    {
+        $familyPersonIds = DB::connection('dynamic_connection')
+            ->table('kraobari_member')
+            ->where('is_deleted', 0)
+            ->pluck('familyPersonId');
+
+        $recipientIds = DB::connection()->table('users')
+            ->where('company_id', $this->companyId)
+            ->where('is_deleted', 0)
+            ->where(function ($q) use ($familyPersonIds) {
+                $q->where('role', 1);
+                if ($familyPersonIds->isNotEmpty()) {
+                    $q->orWhereIn('family_person_id', $familyPersonIds);
+                }
+            })
+            ->pluck('id')
+            ->all();
+
+        $this->createAndPush($recipientIds, $type, $title, $body, $itemType, $itemId);
+    }
+
+    /**
      * Actor's display name (firstname + lastname from users table).
      */
     protected function actorDisplayName()

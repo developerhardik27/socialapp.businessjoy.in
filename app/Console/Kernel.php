@@ -92,6 +92,18 @@ class Kernel extends ConsoleKernel
             ->after(function () use ($logPath) {
                 File::append($logPath, "===== [sync:scheduled-tasks] Ended at " . now() . " =====\n\n");
             });
+
+        // 6. karobari meeting reminders (24h / 4h before start, Asia/Kolkata)
+        $schedule->command('karobari-meetings:send-reminders')
+            // ->everyHour()
+            ->everyMinute()
+            ->before(function () use ($logPath) {
+                File::append($logPath, "===== [karobari-meetings:send-reminders] Started at " . now() . " =====\n");
+            })
+            ->appendOutputTo($logPath)
+            ->after(function () use ($logPath) {
+                File::append($logPath, "===== [karobari-meetings:send-reminders] Ended at " . now() . " =====\n\n");
+            });
     }
 
     /**

@@ -469,11 +469,26 @@ class FamilyPersonController extends commonController
         }
 
         // ── 3. Uniqueness checks ─────────────────────────────────────────
+        $seenMemberIds = [];
+        $memberIdAdmin = $this->hasMemberIdSettingsPermission('edit');
         foreach ($request->famliypersons as $index => $person) {
             $position = $index + 1;
 
             if (User::where('email', $person['email'])->where('is_deleted', 0)->exists()) {
                 return $this->successresponse(422, 'message', "Email already exists for family member {$position}");
+            }
+
+            // Admin-provided member_id must be unique (and unique within the batch)
+            $manualMemberId = trim((string) ($person['member_id'] ?? ''));
+            if ($manualMemberId !== '' && $memberIdAdmin) {
+                if (strlen($manualMemberId) > 30) {
+                    return $this->successresponse(422, 'message', 'member_id must be 30 characters or less.');
+                }
+                if (isset($seenMemberIds[$manualMemberId]) ||
+                    $this->familyPersonModel::where('member_id', $manualMemberId)->exists()) {
+                    return $this->successresponse(422, 'message', "{$manualMemberId} is already used.");
+                }
+                $seenMemberIds[$manualMemberId] = true;
             }
 
             if (($person['main_family_member'] ?? 0) == 1) {
@@ -547,6 +562,12 @@ class FamilyPersonController extends commonController
                     ($familyPerson['last_name'] ?? '') . ' ' .
                     ($familyPerson['surname'] ?? '')
                 );
+
+                // Admin-provided member_id (already validated above; ignored for non-admins)
+                $manualMemberId = trim((string) ($familyPerson['member_id'] ?? ''));
+                if ($manualMemberId !== '' && $memberIdAdmin) {
+                    $personData['member_id'] = $manualMemberId;
+                }
 
                 $familyPersonstore = $this->familyPersonModel::create($personData);
                 $familyPersonIds[] = (string) $familyPersonstore->id;
@@ -1083,6 +1104,8 @@ class FamilyPersonController extends commonController
         }
 
         // ── 4. Uniqueness checks (ignore the person's own records) ───────
+        $seenMemberIds = [];
+        $memberIdAdmin = $this->hasMemberIdSettingsPermission('edit');
         foreach ($request->famliypersons as $index => $person) {
             $position = $index + 1;
             $personId = $this->blankToNull($person['family_person_id'] ?? null);
@@ -1094,6 +1117,21 @@ class FamilyPersonController extends commonController
 
             if ($emailExists) {
                 return $this->successresponse(422, 'message', "Email already exists for family member {$position}");
+            }
+
+            // Admin-provided member_id must be unique (excluding the person's own row)
+            $manualMemberId = trim((string) ($person['member_id'] ?? ''));
+            if ($manualMemberId !== '' && $memberIdAdmin) {
+                if (strlen($manualMemberId) > 30) {
+                    return $this->successresponse(422, 'message', 'member_id must be 30 characters or less.');
+                }
+                if (isset($seenMemberIds[$manualMemberId]) ||
+                    $this->familyPersonModel::where('member_id', $manualMemberId)
+                        ->when($personId, fn($q) => $q->where('id', '!=', $personId))
+                        ->exists()) {
+                    return $this->successresponse(422, 'message', "{$manualMemberId} is already used.");
+                }
+                $seenMemberIds[$manualMemberId] = true;
             }
 
             if (($person['main_family_member'] ?? 0) == 1) {
@@ -1205,6 +1243,12 @@ class FamilyPersonController extends commonController
                     ($familyPerson['surname'] ?? '')
                 );
 
+                // Admin-provided member_id (validated above; ignored for non-admins)
+                $manualMemberId = trim((string) ($familyPerson['member_id'] ?? ''));
+                if ($manualMemberId !== '' && $memberIdAdmin) {
+                    $personData['member_id'] = $manualMemberId;
+                }
+
                 $lifetimeNo = $this->blankToNull($familyPerson['lifetime_member_no'] ?? null);
                 $receiptNo  = $this->blankToNull($familyPerson['receipt_number'] ?? null);
                 $memberStatus = ($lifetimeNo !== null && $receiptNo !== null) ? 1 : 0;
@@ -1221,6 +1265,7 @@ class FamilyPersonController extends commonController
                         throw new \RuntimeException("Family person not found for family_person_id {$existingId}");
                     }
 
+                    $familyPersonstore->memberIdManual = true;
                     $familyPersonstore->update($personData);
 
                     $isMain     = $familyPersonstore->main_family_member == 1;
@@ -1536,6 +1581,7 @@ class FamilyPersonController extends commonController
                 'member_id_prefix' => 'SNM_',
                 'member_id_next'   => 1,
                 'member_id_digits' => 2,
+                'enabled'          => 1,
             ]);
             $settings = DB::connection('dynamic_connection')->table('member_id_settings')->first();
         }
@@ -1549,6 +1595,7 @@ class FamilyPersonController extends commonController
             'prefix'      => $settings->member_id_prefix,
             'next_number' => (int) $settings->member_id_next,
             'digits'      => (int) $settings->member_id_digits,
+            'enabled'     => (bool) ($settings->enabled ?? true),
             'next_id'     => $settings->member_id_prefix . str_pad($settings->member_id_next, $settings->member_id_digits, '0', STR_PAD_LEFT),
         ];
     }
@@ -1579,6 +1626,7 @@ class FamilyPersonController extends commonController
             'prefix'      => 'required|string|min:1|max:10|regex:/^[A-Za-z0-9_-]+$/',
             'next_number' => 'required|integer|min:1',
             'digits'      => 'required|integer|min:1|max:6',
+            'enabled'     => 'sometimes|boolean',
         ]);
 
         if ($validated->fails()) {
@@ -1593,13 +1641,18 @@ class FamilyPersonController extends commonController
             return $this->successresponse(422, 'message', "{$nextId} is already used. Pick a higher number.");
         }
 
+        $update = [
+            'member_id_prefix' => $request->prefix,
+            'member_id_next'   => $request->next_number,
+            'member_id_digits' => $request->digits,
+        ];
+        if ($request->has('enabled')) {
+            $update['enabled'] = $request->boolean('enabled');
+        }
+
         DB::connection('dynamic_connection')->table('member_id_settings')
             ->where('id', $settings->id)
-            ->update([
-                'member_id_prefix' => $request->prefix,
-                'member_id_next'   => $request->next_number,
-                'member_id_digits' => $request->digits,
-            ]);
+            ->update($update);
 
         return $this->successresponse(200, 'data', $this->memberIdSettingsPayload($this->memberIdSettingsRow()));
     }

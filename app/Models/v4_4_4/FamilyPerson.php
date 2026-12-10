@@ -16,10 +16,18 @@ class FamilyPerson extends Model
     protected $guarded = [];
 
     /**
+     * Set to true by a controller when an admin intentionally changes
+     * member_id by hand. Not a DB column.
+     */
+    public $memberIdManual = false;
+
+    /**
      * Auto-assign a member_id (e.g. SNM_01) to every new family person.
      * Uses the member_id_settings row with a row lock so concurrent
      * creates inside a transaction can never produce a duplicate.
      * Existing rows keep member_id = null; IDs are never reused.
+     * When member_id_settings.enabled = false, nothing is assigned and
+     * no number is consumed.
      */
     protected static function booted()
     {
@@ -30,7 +38,7 @@ class FamilyPerson extends Model
         });
 
         static::updating(function ($person) {
-            if ($person->isDirty('member_id')) {
+            if ($person->isDirty('member_id') && !$person->memberIdManual) {
                 $person->member_id = $person->getOriginal('member_id');
             }
         });
@@ -59,6 +67,10 @@ class FamilyPerson extends Model
                     ->table('member_id_settings')
                     ->lockForUpdate()
                     ->first();
+            }
+
+            if (!(bool) ($settings->enabled ?? true)) {
+                return null;
             }
 
             $memberId = $settings->member_id_prefix . str_pad($settings->member_id_next, $settings->member_id_digits, '0', STR_PAD_LEFT);
