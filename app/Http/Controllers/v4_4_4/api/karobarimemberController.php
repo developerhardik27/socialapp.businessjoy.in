@@ -225,7 +225,7 @@ class karobarimemberController extends commonController
                 'family_person.*',
                 'fp_user.img',
                 'shakh.name as shakh_name',
-                'members.id as member_id',
+                'members.id as members_id',
                 'members.lifetime_member_no',
                 'members.receipt_number',
                 'members.status as member_status',
