@@ -61,7 +61,7 @@ class ApplicationController extends commonController
             // non-admins never see other families' Medical/Education applications
             $myFamilyId = $this->requesterFamilyId();
             $applications->where(function ($q) use ($myFamilyId) {
-                $q->whereRaw("LOWER(applications.type) NOT IN ('medical','education')");
+                $q->whereRaw("TRIM(LOWER(applications.type)) NOT IN ('medical','education')");
                 if ($myFamilyId) {
                     $q->orWhereIn('applications.familyPersonId', function ($sub) use ($myFamilyId) {
                         $sub->select('id')->from('family_person')->where('family_id', $myFamilyId);
@@ -200,16 +200,8 @@ class ApplicationController extends commonController
             return $this->successresponse(404, 'message', 'Application not found');
         }
 
-        // non-admins cannot view other families' Medical/Education applications
-        if ($this->rp['societymodule']['application']['alldata'] != 1
-            && in_array(strtolower((string) $application->type), ['medical', 'education'])) {
-            $myFamilyId = $this->requesterFamilyId();
-            $appFamilyId = $application->familyPersonId
-                ? $this->familyPersonModel::where('id', $application->familyPersonId)->value('family_id')
-                : null;
-            if (!$myFamilyId || $appFamilyId != $myFamilyId) {
-                return $this->successresponse(404, 'message', 'Application not found');
-            }
+        if ($this->isSensitiveApplicationRestricted($application)) {
+            return $this->successresponse(404, 'message', 'Application not found');
         }
 
         return $this->successresponse(200, 'application', $application);
@@ -228,13 +220,32 @@ class ApplicationController extends commonController
             ? $this->familyPersonModel::where('id', $personId)->value('family_id')
             : null;
     }
+
+    /**
+     * Non-admins must not see another family's Medical/Education application.
+     */
+    private function isSensitiveApplicationRestricted($application)
+    {
+        if (($this->rp['societymodule']['application']['alldata'] ?? 0) == 1) {
+            return false;
+        }
+        if (!in_array(strtolower(trim((string) ($application->type ?? ''))), ['medical', 'education'])) {
+            return false;
+        }
+        $myFamilyId = $this->requesterFamilyId();
+        $appFamilyId = $application->familyPersonId
+            ? $this->familyPersonModel::where('id', $application->familyPersonId)->value('family_id')
+            : null;
+
+        return !$myFamilyId || $appFamilyId != $myFamilyId;
+    }
     public function edit(Request $request, $id)
     {
         if ($this->rp['societymodule']['application']['edit'] != 1) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $application = $this->applicationModel::find($id);
-        if(!$application){
+        if(!$application || $this->isSensitiveApplicationRestricted($application)){
             return $this->successresponse(404, 'message', 'Application not found');
         }
         return $this->successresponse(200, 'application', $application);
@@ -258,10 +269,10 @@ class ApplicationController extends commonController
         }
         
         $application = $this->applicationModel::find($id);
-        if(!$application){
+        if(!$application || $this->isSensitiveApplicationRestricted($application)){
             return $this->successresponse(404, 'message', 'Application not found');
         }
-        
+
         $updateData = [
             'details' => $request->details,
             'amount' => $request->amount,
@@ -315,10 +326,10 @@ class ApplicationController extends commonController
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $application = $this->applicationModel::find($id);
-        if(!$application){
+        if(!$application || $this->isSensitiveApplicationRestricted($application)){
             return $this->successresponse(404, 'message', 'Application not found');
         }
-        
+
         // Delete documents if they exist
         // if ($application->documents) {
         //     $documents = json_decode($application->documents, true) ?: [];

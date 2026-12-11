@@ -22,10 +22,18 @@ class StatusTableSeeder extends Seeder
             array('id' => '6', 'name' => 'reject', 'category' => 'application', 'created_by' => '1', 'updated_by' => NULL, 'created_at' => NULL, 'updated_at' => NULL, 'is_active' => '1', 'is_deleted' => '0'),
             array('id' => '7', 'name' => 'approve', 'category' => 'application', 'created_by' => '1', 'updated_by' => NULL, 'created_at' => NULL, 'updated_at' => NULL, 'is_active' => '1', 'is_deleted' => '0'),
           );
+        // trim stray whitespace stored in older dumps
+        $status = array_map(function ($row) {
+            $row['name'] = trim($row['name']);
+            $row['category'] = trim($row['category']);
+            return $row;
+        }, $status);
+
         $chunks = array_chunk($status, 5);
 
         foreach ($chunks as $chunk) {
-            DB::table('status')->insert($chunk);
+            // skip rows already present so re-seeding an existing DB is safe
+            DB::table('status')->insertOrIgnore($chunk);
         }
     }
 }

@@ -20,6 +20,8 @@ class SendBirthdayNotifications extends Command
     public function handle()
     {
         $today = Carbon::now($this->tz);
+        Log::info('birthdays:send started for ' . $today->toDateString() . ' (' . $this->tz . ')');
+        $this->info("birthdays:send started - {$today->toDateTimeString()} {$this->tz}");
 
         $companies = DB::table('company')
             ->where('is_deleted', 0)
@@ -39,6 +41,7 @@ class SendBirthdayNotifications extends Command
             }
         }
 
+        Log::info('birthdays:send finished for ' . $today->toDateString());
         $this->info('Done.');
         return 0;
     }
@@ -146,6 +149,7 @@ class SendBirthdayNotifications extends Command
         if (!empty($combinedRecipients)) {
             $service->notifyUsers($combinedRecipients, 'birthday', $title, $body, 'birthday', $itemId);
             $this->info("company {$company->id}: {$title} -> " . count($combinedRecipients) . ' user(s)');
+            Log::info("birthdays:send company {$company->id}: '{$title}' sent to " . count($combinedRecipients) . ' user(s)');
         }
 
         // personal wish to each birthday person with a login
@@ -157,6 +161,7 @@ class SendBirthdayNotifications extends Command
                 'Best wishes from Shree Sokhda Nagrik Mandal',
                 'birthday', $personId);
             $this->info("company {$company->id}: personal wish -> user {$userId}");
+            Log::info("birthdays:send company {$company->id}: personal birthday wish sent to user {$userId}");
         }
     }
 }
