@@ -94,11 +94,9 @@ class Kernel extends ConsoleKernel
             });
 
         // 6. birthday notifications — 6:00 AM IST daily
-        // TODO: testing - restore dailyAt('06:00')->timezone('Asia/Kolkata') before release
         $schedule->command('birthdays:send')
-            ->everyMinute()
-            // ->dailyAt('06:00')
-            // ->timezone('Asia/Kolkata')
+            ->dailyAt('06:00')
+            ->timezone('Asia/Kolkata')
             ->before(function () use ($logPath) {
                 File::append($logPath, "===== [birthdays:send] Started at " . now() . " =====\n");
             })
