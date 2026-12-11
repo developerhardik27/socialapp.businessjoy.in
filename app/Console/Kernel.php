@@ -107,8 +107,8 @@ class Kernel extends ConsoleKernel
 
         // 7. karobari meeting reminders (24h / 4h before start, Asia/Kolkata)
         $schedule->command('karobari-meetings:send-reminders')
-            // ->everyHour()
-            ->everyMinute()
+            ->everyHour()
+            // ->everyMinute()
             ->before(function () use ($logPath) {
                 File::append($logPath, "===== [karobari-meetings:send-reminders] Started at " . now() . " =====\n");
             })
