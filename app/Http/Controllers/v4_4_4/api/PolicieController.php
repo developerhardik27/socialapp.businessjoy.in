@@ -133,7 +133,7 @@ class PolicieController extends commonController
 
             foreach ($pdfFiles as $file) {
                 if ($file->isValid()) { // Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($pdfPath), $name);
                     $pdfPaths[] = "$pdfPath/$name";
                 }
@@ -239,7 +239,7 @@ class PolicieController extends commonController
             $newPdfPaths = [];
             foreach ($pdfFiles as $file) {
                 if ($file->isValid()) { // Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($pdfPath), $name);
                     $newPdfPaths[] = "$pdfPath/$name";
                 }

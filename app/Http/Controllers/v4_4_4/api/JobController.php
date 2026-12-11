@@ -209,7 +209,7 @@ class JobController extends commonController
             }
 
             $file = $request->file('image');
-            $name = time() . '_' . $file->getClientOriginalName();
+            $name = self::safeFileName($file);
             $file->move(public_path($imagePath), $name);
 
             $job->update([
@@ -370,7 +370,7 @@ class JobController extends commonController
             }
             
             $file = $request->file('image');
-            $name = time() . '_' . $file->getClientOriginalName();
+            $name = self::safeFileName($file);
             $file->move(public_path($imagePath), $name);
             
             $updateData['image'] = "$imagePath/$name";

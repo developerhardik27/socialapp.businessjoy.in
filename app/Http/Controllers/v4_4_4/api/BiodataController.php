@@ -91,7 +91,7 @@ class BiodataController extends commonController
         if ($request->hasFile('pdfPath')) {
             $file = $request->file('pdfPath');
 
-            $name = time() . '_' . $file->getClientOriginalName();
+            $name = self::safeFileName($file);
 
             $file->move(public_path("$basePath"), $name);
 
@@ -159,7 +159,7 @@ class BiodataController extends commonController
             }
 
             // Upload new file
-            $name = time() . '_' . $file->getClientOriginalName();
+            $name = self::safeFileName($file);
             $file->move($fullPath, $name);
 
             $pdfPath = "$basePath/$name";

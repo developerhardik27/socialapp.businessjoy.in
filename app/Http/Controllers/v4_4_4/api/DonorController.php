@@ -99,7 +99,7 @@ class DonorController extends commonController
             $donors = $donors->select('donor.*', 'donestion_type.name as donation_type_name', 'family_person.full_name as family_person_name');
         } else {
             // Members get limited fields only - no mobile or email
-            $donors = $donors->select('donor.id', 'donor.first_name', 'donor.last_name', 'donor.surname', 'donestion_type.name as donation_type_name', 'donor.donate_date', 'donor.amount', 'donor.category', 'donor.status');
+            $donors = $donors->select('donor.id', 'donor.first_name', 'donor.last_name', 'donor.surname', 'donestion_type.name as donation_type_name', 'donor.donate_date', 'donor.amount', 'donor.category', 'donor.status', 'donor.created_by');
         }
 
         $donors = $donors->get();

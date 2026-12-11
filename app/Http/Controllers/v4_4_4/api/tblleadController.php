@@ -672,7 +672,7 @@ class tblleadController extends commonController
                 $timestamp = date('dmY');
                 $attachments = [];
                 foreach ($request->file('attachment') as $attachment) {
-                    $attachmentname = $request->first_name . $timestamp . '-' . uniqid() . '.' . $attachment->getClientOriginalExtension();
+                    $attachmentname = self::safeFileName($attachment, $request->first_name);
 
                     $dirPath = public_path('uploads/') . $this->companyId . '/lead/attachments/' . $timestamp;
 
@@ -888,7 +888,7 @@ class tblleadController extends commonController
         if ($request->hasFile('attachment')) {
             $timestamp = date('dmY');
             foreach ($request->file('attachment') as $attachment) {
-                $filename = $request->first_name . $timestamp . '-' . uniqid() . '.' . $attachment->getClientOriginalExtension();
+                $filename = self::safeFileName($attachment, $request->first_name);
                 $dirPath = public_path('uploads/') . $this->companyId . '/lead/attachments/' . $timestamp;
 
                 if (!file_exists($dirPath)) {

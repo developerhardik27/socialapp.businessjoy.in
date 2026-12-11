@@ -230,7 +230,7 @@ class EventController extends commonController
 
             foreach ($images as $file) {
                 if ($file->isValid()) { // ✅ Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($imagePath), $name);
                     $imagePaths[] = "$imagePath/$name";
                 }
@@ -252,7 +252,7 @@ class EventController extends commonController
 
             foreach ($videos as $file) {
                 if ($file->isValid()) { // ✅ Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($videoPath), $name);
                     $videoPaths[] = "$videoPath/$name";
                 }
@@ -433,7 +433,7 @@ class EventController extends commonController
             $newImagePaths = [];
             foreach ($images as $file) {
                 if ($file->isValid()) { // Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($imagePath), $name);
                     $newImagePaths[] = "$imagePath/$name";
                 }
@@ -468,7 +468,7 @@ class EventController extends commonController
             $newVideoPaths = [];
             foreach ($videos as $file) {
                 if ($file->isValid()) { // Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($videoPath), $name);
                     $newVideoPaths[] = "$videoPath/$name";
                 }

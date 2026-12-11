@@ -146,7 +146,7 @@ class ApplicationController extends commonController
 
             foreach ($images as $file) {
                 if ($file->isValid()) { // ✅ Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($imagePath), $name);
                     $documentsPaths[] = "$imagePath/$name";
                 }
@@ -307,7 +307,7 @@ class ApplicationController extends commonController
             $newDocumentPaths = [];
             foreach ($documents as $file) {
                 if ($file->isValid()) { // Check file is valid before moving
-                    $name = time() . '_' . uniqid() . '_' . $file->getClientOriginalName();
+                    $name = self::safeFileName($file);
                     $file->move(public_path($documentPath), $name);
                     $newDocumentPaths[] = "$documentPath/$name";
                 }

@@ -224,7 +224,7 @@ class techsupportController extends commonController
                 $timestamp = time();
                 $attachments = [];
                 foreach ($request->file('attachment') as $attachment) {
-                    $attachmentname = $request->first_name . $timestamp . '-' . uniqid() . '.' . $attachment->getClientOriginalExtension();
+                    $attachmentname = self::safeFileName($attachment, $request->first_name);
 
                     $dirPath = public_path('uploads/') . $this->companyId . '/techsupport/' . $techsupport->id;
 

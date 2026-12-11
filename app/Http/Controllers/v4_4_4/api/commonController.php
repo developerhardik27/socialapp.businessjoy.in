@@ -95,6 +95,37 @@ class commonController extends Controller
     }
 
 
+    /**
+     * Build a unique, filesystem/URL-safe upload filename.
+     * Spaces and special characters never make it into the name — output is
+     * like "1733912345_ab12cd.jpg" or "Amit_1733912345_ab12cd.jpg" when a
+     * prefix is given. The original extension is preserved.
+     */
+    public static function safeFileName($file, string $prefix = ''): string
+    {
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if ($ext === '') {
+            $ext = strtolower(pathinfo((string) $file->getClientOriginalName(), PATHINFO_EXTENSION));
+        }
+        $ext = preg_replace('/[^a-z0-9]/', '', $ext);
+
+        $prefix = self::safeFilePart($prefix);
+
+        return ($prefix !== '' ? $prefix . '_' : '')
+            . time() . '_' . substr(uniqid(), -6)
+            . ($ext !== '' ? '.' . $ext : '');
+    }
+
+    /**
+     * Strip anything that is unsafe in a file name fragment (spaces,
+     * unicode, symbols) down to [A-Za-z0-9._-].
+     */
+    public static function safeFilePart(?string $part): string
+    {
+        $part = preg_replace('/[^A-Za-z0-9._-]+/', '_', (string) $part);
+        return trim((string) $part, '._-');
+    }
+
     protected function executeTransaction(callable $callback)
     {
         $defaultDb = DB::connection();

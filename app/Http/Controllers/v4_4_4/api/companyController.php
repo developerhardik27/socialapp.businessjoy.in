@@ -435,14 +435,14 @@ class companyController extends commonController
 
                         // Check if image file is uploaded
                         if ($image) {
-                            $imageName = $request->name . time() . '.' . $image->getClientOriginalExtension();
+                            $imageName = self::safeFileName($image, $request->name);
                             $image->move($dirPath, $imageName); // upload image
                             $updateDetails['img'] = $company . '/' . $imageName;
                         }
 
                         // Check if signature image file is uploaded
                         if ($sign_image) {
-                            $sign_imageName = $request->name . time() . 'sign.' . $sign_image->getClientOriginalExtension();
+                            $sign_imageName = self::safeFileName($sign_image, $request->name . '_sign');
                             $sign_image->move($dirPath, $sign_imageName); // upload signature image
                             $updateDetails['img'] = $company . '/' . $sign_imageName;
                         }
@@ -794,13 +794,13 @@ class companyController extends commonController
                 $dirPath    = public_path('uploads/') . $id . '/';
 
                 if ($image) {
-                    $imageName = $request->name . time() . '.' . $image->getClientOriginalExtension();
+                    $imageName = self::safeFileName($image, $request->name);
                     $image->move($dirPath, $imageName);
                     $imageName = $id . '/' . $imageName;
                 }
 
                 if ($sign_image) {
-                    $sign_imageName = $request->name . time() . 'sign.' . $sign_image->getClientOriginalExtension();
+                    $sign_imageName = self::safeFileName($sign_image, $request->name . '_sign');
                     $sign_image->move($dirPath, $sign_imageName);
                     $sign_imageName = $id . '/' . $sign_imageName;
                 }

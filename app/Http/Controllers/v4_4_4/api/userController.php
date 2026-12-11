@@ -625,7 +625,7 @@ class userController extends commonController
 
                     if ($request->hasFile('img') && $request->hasFile('img') != '') {
                         $image = $request->file('img');
-                        $imageName = $request->firstname . time() . '.' . $image->getClientOriginalExtension();
+                        $imageName = self::safeFileName($image, $request->firstname);
 
                         $dirPath = public_path('uploads/') . $this->companyId . '/user_' . $users->id;
 
@@ -775,7 +775,7 @@ class userController extends commonController
 
                 if ($request->hasFile('img') && $request->hasFile('img') != '') {
                     $image = $request->file('img');
-                    $imageName = $request->firstname . time() . '.' . $image->getClientOriginalExtension();
+                    $imageName = self::safeFileName($image, $request->firstname);
 
                     $dirPath = public_path('uploads/') . $this->companyId . '/user_' . $id;
 

@@ -1685,6 +1685,15 @@ class versionupdateController extends commonController
                         $company->app_version = $request->version;
                         $company->save();
 
+                        // one-time cleanup: rename uploads with spaces/special
+                        // chars and fix the stored DB paths
+                        try {
+                            Artisan::call('uploads:fix-space-filenames');
+                            Log::info('uploads:fix-space-filenames output: ' . Artisan::output());
+                        } catch (Exception $e) {
+                            Log::error('uploads:fix-space-filenames failed: ' . $e->getMessage());
+                        }
+
                         return $this->successresponse(200, 'message', 'Company version succesfully updated');
                     });
                 } else {

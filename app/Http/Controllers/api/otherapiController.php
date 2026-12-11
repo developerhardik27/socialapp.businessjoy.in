@@ -92,7 +92,7 @@ class otherapiController extends Controller
             $timestamp = now()->format('dmY');
 
             foreach ($files as $file) {
-                $filename = $request->name . '-' . uniqid() . '.' . $file->getClientOriginalExtension();
+                $filename = \App\Http\Controllers\v4_4_4\api\commonController::safeFileName($file, $request->name);
                 $dir = public_path('uploads/' . $request->company_id . '/lead/attachments/' . $timestamp);
 
                 if (!file_exists($dir)) {

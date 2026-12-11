@@ -276,7 +276,7 @@ class logisticothersettingsController extends commonController
                 $dirPath = public_path('uploads/') . $this->companyId . '/';
                 // Check if image file is uploaded
                 if ($image) {
-                    $imageName = 'watermark_' . $watermarkImage->name . $request->name . time() . '.' . $image->getClientOriginalExtension();
+                    $imageName = self::safeFileName($image, 'watermark_' . $request->name);
                     $image->move($dirPath, $imageName); // upload image
                     $imageName = $this->companyId . '/' . $imageName;
                 }

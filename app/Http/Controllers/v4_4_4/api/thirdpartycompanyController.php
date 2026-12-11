@@ -202,7 +202,7 @@ class thirdpartycompanyController extends commonController
 
                     // Check if image file is uploaded
                     if ($image) {
-                        $imageName = $request->name . time() . '.' . $image->getClientOriginalExtension();
+                        $imageName = self::safeFileName($image, $request->name);
                         $image->move($dirPath, $imageName); // upload image
                         $imageName = $this->companyId . '/thirdpartyquotaton/' . $imageName;
                     }
@@ -339,7 +339,7 @@ class thirdpartycompanyController extends commonController
 
                     // Check if image file is uploaded
                     if ($image) {
-                        $imageName = $request->name . time() . '.' . $image->getClientOriginalExtension();
+                        $imageName = self::safeFileName($image, $request->name);
                         $image->move($dirPath, $imageName); // upload image
                         $imageName = $id . '/thirdpartyquotaton/' . $imageName;
                     }
@@ -598,7 +598,7 @@ class thirdpartycompanyController extends commonController
 
                     // Check if image file is uploaded
                     if ($image) {
-                        $imageName = $request->name . time() . '.' . $image->getClientOriginalExtension();
+                        $imageName = self::safeFileName($image, $request->name);
                         $image->move($dirPath, $imageName); // upload image
                         $imageName = $this->companyId . '/thirdpartyinvoice/' . $imageName;
                     }
@@ -735,7 +735,7 @@ class thirdpartycompanyController extends commonController
 
                     // Check if image file is uploaded
                     if ($image) {
-                        $imageName = $request->name . time() . '.' . $image->getClientOriginalExtension();
+                        $imageName = self::safeFileName($image, $request->name);
                         $image->move($dirPath, $imageName); // upload image
                         $imageName = $id . '/thirdpartyinvoice/' . $imageName;
                     }

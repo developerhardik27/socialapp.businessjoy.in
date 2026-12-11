@@ -158,7 +158,7 @@ class tblleadhistoryController extends commonController
                         $timestamp = date('dmY');
                         $attachments = [];
                         foreach ($request->file('attachment') as $attachment) {
-                            $attachmentname = $lead->first_name . $timestamp . '-' . Str::uuid() . '.' . $attachment->getClientOriginalExtension();
+                            $attachmentname = self::safeFileName($attachment, $lead->first_name);
 
                             $dirPath = public_path('uploads' . DIRECTORY_SEPARATOR . $this->companyId . '/lead/callhistory/' . $timestamp);
 
@@ -265,7 +265,7 @@ class tblleadhistoryController extends commonController
             $newAttachments = [];
 
             foreach ($request->file('attachment') as $attachment) {
-                $attachmentname = $lead->first_name . $timestamp . '-' . Str::uuid() . '.' . $attachment->getClientOriginalExtension();
+                $attachmentname = self::safeFileName($attachment, $lead->first_name);
 
                 $dirPath = public_path('uploads/' . $this->companyId . '/lead/callhistory/' . $timestamp);
 

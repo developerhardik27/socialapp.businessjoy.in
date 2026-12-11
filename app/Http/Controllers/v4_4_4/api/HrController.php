@@ -182,7 +182,7 @@ class HrController extends commonController
         /* ===================== CV ===================== */
         if ($request->hasFile('cv_resume')) {
             $file = $request->file('cv_resume');
-            $name = time() . '_' . $file->getClientOriginalName();
+            $name = self::safeFileName($file);
             $file->move(public_path("$basePath/cv_resume"), $name);
             $employee->cv_resume = "$basePath/cv_resume/$name";
             $employee->save();
@@ -199,7 +199,7 @@ class HrController extends commonController
                     continue;
                 }
 
-                $name = time() . '_' . $file->getClientOriginalName();
+                $name = self::safeFileName($file);
                 $file->move(public_path("$basePath/id_proofs"), $name);
 
                 $data[] = [
@@ -222,7 +222,7 @@ class HrController extends commonController
                     continue;
                 }
 
-                $name = time() . '_' . $file->getClientOriginalName();
+                $name = self::safeFileName($file);
                 $file->move(public_path("$basePath/address_proofs"), $name);
 
                 $data[] = [
@@ -241,7 +241,7 @@ class HrController extends commonController
 
             foreach ($request->file('other_attachments') as $file) {
 
-                $name = time() . '_' . $file->getClientOriginalName();
+                $name = self::safeFileName($file);
                 $file->move(public_path("$basePath/other_attachments"), $name);
 
                 $data[] = [
@@ -417,7 +417,7 @@ class HrController extends commonController
             }
 
             $file = $request->file('cv_resume');
-            $name = time() . '_' . $file->getClientOriginalName();
+            $name = self::safeFileName($file);
 
             $file->move(public_path("$basePath/cv_resume"), $name);
 
@@ -436,7 +436,7 @@ class HrController extends commonController
                     continue;
                 }
 
-                $name = time() . '_' . $file->getClientOriginalName();
+                $name = self::safeFileName($file);
                 $file->move(public_path("$basePath/id_proofs"), $name);
 
                 $newData[] = [
@@ -461,7 +461,7 @@ class HrController extends commonController
                     continue;
                 }
 
-                $name = time() . '_' . $file->getClientOriginalName();
+                $name = self::safeFileName($file);
                 $file->move(public_path("$basePath/address_proofs"), $name);
 
                 $newData[] = [
@@ -481,7 +481,7 @@ class HrController extends commonController
             $newData = [];
 
             foreach ($request->file('other_attachments') as $file) {
-                $name = time() . '_' . $file->getClientOriginalName();
+                $name = self::safeFileName($file);
                 $file->move(public_path("$basePath/other_attachments"), $name);
 
                 $newData[] = [

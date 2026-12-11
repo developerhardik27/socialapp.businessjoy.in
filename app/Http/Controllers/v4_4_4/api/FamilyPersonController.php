@@ -310,7 +310,7 @@ class FamilyPersonController extends commonController
             return;
         }
 
-        $imageName = $user->firstname . time() . '.' . $file->getClientOriginalExtension();
+        $imageName = self::safeFileName($file, $user->firstname);
         $dirPath = public_path('uploads/') . $this->companyId . '/user_' . $user->id;
 
         if (!file_exists($dirPath)) {
