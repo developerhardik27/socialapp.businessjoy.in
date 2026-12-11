@@ -19,6 +19,26 @@ use Illuminate\Support\Facades\Log;
  */
 class NotificationService
 {
+    /**
+     * Notification type -> user_notification_settings column.
+     * Types not listed here (e.g. admin-only application/donor alerts)
+     * are always pushed — they have no setting.
+     */
+    const TYPE_SETTINGS = [
+        'post'                      => 'notify_posts',
+        'job'                       => 'notify_jobs',
+        'event'                     => 'notify_events',
+        'biodata'                   => 'notify_biodata',
+        'policy'                    => 'notify_policies',
+        'like'                      => 'notify_likes',
+        'comment'                   => 'notify_comments',
+        'karobari_meeting'          => 'notify_meetings',
+        'karobari_meeting_changed'  => 'notify_meetings',
+        'karobari_meeting_edited'   => 'notify_meetings',
+        'karobari_meeting_reminder' => 'notify_meeting_reminders',
+        'birthday'                  => 'notify_birthdays',
+    ];
+
     protected $companyId;
     protected $actorId;
     protected $actorName;
@@ -44,6 +64,14 @@ class NotificationService
             ->pluck('id')
             ->all();
 
+        $this->createAndPush($recipientIds, $type, $title, $body, $itemType, $itemId);
+    }
+
+    /**
+     * Notify an explicit list of users (actor excluded by createAndPush).
+     */
+    public function notifyUsers(array $recipientIds, string $type, string $title, string $body, string $itemType, $itemId)
+    {
         $this->createAndPush($recipientIds, $type, $title, $body, $itemType, $itemId);
     }
 
@@ -195,7 +223,26 @@ class NotificationService
         try {
             $userIds = array_map(fn($n) => $n->user_id, $notifications);
 
-            $devices = $this->userDeviceModel::whereIn('user_id', $userIds)->get();
+            // Per-user opt-out: types in TYPE_SETTINGS respect the receiver's
+            // user_notification_settings flag (missing row => default ON).
+            $optedOut = [];
+            $settingKey = self::TYPE_SETTINGS[$type] ?? null;
+            if ($settingKey) {
+                try {
+                    $optedOut = DB::connection('dynamic_connection')
+                        ->table('user_notification_settings')
+                        ->whereIn('user_id', $userIds)
+                        ->where($settingKey, 0)
+                        ->pluck('user_id')
+                        ->all();
+                } catch (\Throwable $e) {
+                    $optedOut = []; // settings table missing -> push to all
+                }
+            }
+
+            $devices = $this->userDeviceModel::whereIn('user_id', $userIds)
+                ->whereNotIn('user_id', $optedOut ?: [0])
+                ->get();
             if ($devices->isEmpty()) {
                 return;
             }

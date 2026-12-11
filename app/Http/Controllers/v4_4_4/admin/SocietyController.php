@@ -111,6 +111,11 @@ class SocietyController extends Controller
         return view($this->version . '.admin.Society.memberidsettings');
     }
 
+    public function notificationsettings()
+    {
+        return view($this->version . '.admin.Society.notificationsettings');
+    }
+
     // ---------------- Biodata ----------------
     public function biodata()
     {

@@ -856,6 +856,12 @@
                                     </a>
                                 </li>
                             @endif
+                            <li class="{{ request()->routeIs('admin.societynotificationsettings') ? 'active' : '' }}">
+                                <a href="{{ route('admin.societynotificationsettings') }}" class="iq-waves-effect">
+                                    <i class="ri-notification-3-line"></i>
+                                    <span>Notification Settings</span>
+                                </a>
+                            </li>
                             @if (session('user_permissions.societymodule.memberidsettings.show') == '1')
                                 <li class="{{ request()->routeIs('admin.societymemberidsettings') ? 'active' : '' }}">
                                     <a href="{{ route('admin.societymemberidsettings') }}" class="iq-waves-effect">

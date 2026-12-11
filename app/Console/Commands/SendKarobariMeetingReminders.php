@@ -141,9 +141,9 @@ class SendKarobariMeetingReminders extends Command
         $this->info("    sent '{$title}' for meeting {$meeting->id} ({$flagColumn} marked)");
 
         try {
-            $service->notifyKarobariMembersAndAdmins('karobari_meeting', $title, $body, 'karobari_meeting', $meeting->id);
+            $service->notifyKarobariMembersAndAdmins('karobari_meeting_reminder', $title, $body, 'karobari_meeting', $meeting->id);
         } catch (\Throwable $e) {
-            Log::warning("Reminder {$flagColumn} push failed for meeting {$meeting->id} (company {$company->id}): " . $e->getMessage());
+            Log::warning("Reminder push failed for meeting {$meeting->id} (company {$company->id}): " . $e->getMessage());
         }
     }
 }

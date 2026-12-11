@@ -93,7 +93,19 @@ class Kernel extends ConsoleKernel
                 File::append($logPath, "===== [sync:scheduled-tasks] Ended at " . now() . " =====\n\n");
             });
 
-        // 6. karobari meeting reminders (24h / 4h before start, Asia/Kolkata)
+        // 6. birthday notifications — 6:00 AM IST daily
+        $schedule->command('birthdays:send')
+            ->dailyAt('06:00')
+            ->timezone('Asia/Kolkata')
+            ->before(function () use ($logPath) {
+                File::append($logPath, "===== [birthdays:send] Started at " . now() . " =====\n");
+            })
+            ->appendOutputTo($logPath)
+            ->after(function () use ($logPath) {
+                File::append($logPath, "===== [birthdays:send] Ended at " . now() . " =====\n\n");
+            });
+
+        // 7. karobari meeting reminders (24h / 4h before start, Asia/Kolkata)
         $schedule->command('karobari-meetings:send-reminders')
             // ->everyHour()
             ->everyMinute()

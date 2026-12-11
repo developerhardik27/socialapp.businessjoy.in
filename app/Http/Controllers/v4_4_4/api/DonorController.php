@@ -27,11 +27,11 @@ class DonorController extends commonController
         $this->dbname($this->companyId);
         $user_rp = DB::connection('dynamic_connection')->table('user_permissions')->where('user_id', $this->userId)->value('rp');
 
-        if (empty($user_rp)) {
-            $this->customerrorresponse();
-        }
-
-        $this->rp = json_decode($user_rp, true);
+        // members without a permission row get a zeroed donation module:
+        // they can list/add donations, admin-only actions stay blocked
+        $this->rp = json_decode($user_rp ?: '{}', true) ?: [];
+        $this->rp['societymodule']['donation'] = $this->rp['societymodule']['donation']
+            ?? ['show' => 0, 'add' => 0, 'view' => 0, 'edit' => 0, 'delete' => 0, 'alldata' => 0];
 
         $this->masterdbname = DB::connection()->getDatabaseName();
         $this->familyrelationModel = $this->getmodel('FamilyRelation');

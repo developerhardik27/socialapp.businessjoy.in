@@ -194,7 +194,7 @@ class MemberController extends commonController
                 'seo_keywords'                     => $request->seo_keywords ?? null,
                 'business_category'                => !empty($request->business_category) ? $request->business_category : null,
                 'business_subcategory'             => !empty($request->business_subcategory) ? $request->business_subcategory : null,
-                'relationship_id'                  => !empty($request->relationship_id) ? $request->relationship_id : null,
+                'relationship_id'                  => !empty($request->relationship_id) ? $request->relationship_id : 0, // NOT NULL column
                 'shakh'                            => $request->shakh ?? null,
                 'updated_by'                       => $this->userId,
             ];

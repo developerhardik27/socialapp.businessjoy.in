@@ -897,6 +897,7 @@ Route::middleware(['checkToken'])->group(function () {
         Route::put('/deleteaccount', 'deleteaccount')->name('user.deleteaccount');
         Route::get('/memberidsettings', 'memberIdSettings')->name('memberidsettings.show');
         Route::put('/memberidsettings', 'updateMemberIdSettings')->name('memberidsettings.update');
+        Route::get('/birthdays/today', 'birthdaysToday')->name('birthdays.today');
     });
 
     $shakhController = getversion('ShakhController');
@@ -916,6 +917,8 @@ Route::middleware(['checkToken'])->group(function () {
         Route::get('/notifications/unread-count', 'unreadCount')->name('notifications.unreadcount');
         Route::post('/notifications/read-all', 'markAllAsRead')->name('notifications.readall');
         Route::post('/notifications/{id}/read', 'markAsRead')->name('notifications.read');
+        Route::get('/user/settings', 'getSettings')->name('user.settings.show');
+        Route::put('/user/settings', 'updateSettings')->name('user.settings.update');
     });
 
     $BiodataController = getversion('BiodataController');

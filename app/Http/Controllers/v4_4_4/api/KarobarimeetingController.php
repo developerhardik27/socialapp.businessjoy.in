@@ -216,8 +216,7 @@ class KarobarimeetingController extends commonController
             'updated_by' => $this->userId
         ]);
 
-        $dateTimeChanged = $oldDate != $meeting->meeting_date || $oldTimeFrom != $meeting->meeting_time_from;
-        if ($dateTimeChanged) {
+        if ($oldDate != $meeting->meeting_date || $oldTimeFrom != $meeting->meeting_time_from) {
             // reminders must follow the new meeting time
             $meeting->update([
                 'reminder_24h_sent_at' => null,
@@ -227,12 +226,7 @@ class KarobarimeetingController extends commonController
 
         try {
             $service = new \App\Services\NotificationService($this->companyId, $this->userId);
-            if ($dateTimeChanged) {
-                $body = $meeting->meeting_name . ' · ' . $meeting->meeting_date . ' ' . $meeting->meeting_time_from . ' · ' . $this->meetingPlace($meeting);
-                $service->notifyKarobariMembersAndAdmins('karobari_meeting_changed', 'Karobari meeting changed', $body, 'karobari_meeting', $meeting->id);
-            } else {
-                $service->notifyKarobariMembersAndAdmins('karobari_meeting_edited', 'Karobari Meeting Updated', $meeting->meeting_name, 'karobari_meeting', $meeting->id);
-            }
+            $service->notifyKarobariMembersAndAdmins('karobari_meeting_edited', 'Karobari Meeting Updated', $meeting->meeting_name, 'karobari_meeting', $meeting->id);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Notification failed: ' . $e->getMessage());
         }

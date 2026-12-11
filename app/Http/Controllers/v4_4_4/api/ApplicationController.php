@@ -58,7 +58,16 @@ class ApplicationController extends commonController
         }
         $applications = $this->applicationModel::where('is_deleted', 0);
         if ($this->rp['societymodule']['application']['alldata'] != 1) {
-            $applications = $applications->where('created_by', $this->userId);
+            // non-admins never see other families' Medical/Education applications
+            $myFamilyId = $this->requesterFamilyId();
+            $applications->where(function ($q) use ($myFamilyId) {
+                $q->whereRaw("LOWER(applications.type) NOT IN ('medical','education')");
+                if ($myFamilyId) {
+                    $q->orWhereIn('applications.familyPersonId', function ($sub) use ($myFamilyId) {
+                        $sub->select('id')->from('family_person')->where('family_id', $myFamilyId);
+                    });
+                }
+            });
         }
         $filters = [
             'filter_type' => 'applications.type',
@@ -191,7 +200,33 @@ class ApplicationController extends commonController
             return $this->successresponse(404, 'message', 'Application not found');
         }
 
+        // non-admins cannot view other families' Medical/Education applications
+        if ($this->rp['societymodule']['application']['alldata'] != 1
+            && in_array(strtolower((string) $application->type), ['medical', 'education'])) {
+            $myFamilyId = $this->requesterFamilyId();
+            $appFamilyId = $application->familyPersonId
+                ? $this->familyPersonModel::where('id', $application->familyPersonId)->value('family_id')
+                : null;
+            if (!$myFamilyId || $appFamilyId != $myFamilyId) {
+                return $this->successresponse(404, 'message', 'Application not found');
+            }
+        }
+
         return $this->successresponse(200, 'application', $application);
+    }
+
+    /**
+     * Family id of the requesting user's own family person record.
+     */
+    private function requesterFamilyId()
+    {
+        $personId = DB::table($this->masterdbname . '.users')
+            ->where('id', $this->userId)
+            ->value('family_person_id');
+
+        return $personId
+            ? $this->familyPersonModel::where('id', $personId)->value('family_id')
+            : null;
     }
     public function edit(Request $request, $id)
     {

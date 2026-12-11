@@ -638,6 +638,65 @@ class FamilyPersonController extends commonController
         }
     }
     // load business categories for family person
+    /**
+     * GET /api/birthdays/today — members whose birthday falls today
+     * (Asia/Kolkata). 29 Feb birthdays are listed on 28 Feb in non-leap
+     * years. Persons with show_birthday = false are never announced.
+     */
+    public function birthdaysToday(Request $request)
+    {
+        $today = \Carbon\Carbon::now('Asia/Kolkata');
+        $month = $today->month;
+        $days  = [$today->day];
+        if (!$today->isLeapYear() && $month === 2 && $today->day === 28) {
+            $days[] = 29;
+        }
+
+        $persons = $this->familyPersonModel::where('is_deleted', 0)
+            ->whereNotNull('dob')
+            ->whereMonth('dob', $month)
+            ->whereIn(\DB::raw('DAY(dob)'), $days)
+            ->select('id', 'family_id', 'full_name', 'mobile')
+            ->get();
+
+        if ($persons->isEmpty()) {
+            return response()->json(['status' => 200, 'data' => []]);
+        }
+
+        // drop persons whose login user turned show_birthday off
+        $hiddenIds = [];
+        if (\Schema::connection('dynamic_connection')->hasTable('user_notification_settings')) {
+            $hiddenIds = \DB::table($this->masterdbname . '.users')
+                ->join(
+                    \DB::raw('`' . \DB::connection('dynamic_connection')->getDatabaseName() . '`.user_notification_settings as uns'),
+                    'uns.user_id', '=', 'users.id'
+                )
+                ->where('uns.show_birthday', 0)
+                ->whereIn('users.family_person_id', $persons->pluck('id')->all())
+                ->pluck('users.family_person_id')
+                ->all();
+        }
+        $persons = $persons->reject(fn($p) => in_array($p->id, $hiddenIds))->values();
+
+        // photo from the linked app user, same as the family list
+        $userImages = \DB::table($this->masterdbname . '.users')
+            ->where('company_id', $this->companyId)
+            ->whereIn('family_person_id', $persons->pluck('id')->all())
+            ->pluck('img', 'family_person_id');
+
+        $data = $persons->map(function ($p) use ($userImages) {
+            return [
+                'family_person_id' => $p->id,
+                'family_id'        => $p->family_id,
+                'name'             => $p->full_name,
+                'img'              => $userImages[$p->id] ?? null,
+                'mobile'           => $p->mobile,
+            ];
+        })->values();
+
+        return response()->json(['status' => 200, 'data' => $data]);
+    }
+
     public function loadbusinesscategory(){
         $businesscategories = $this->businesscategoryModel::where('is_deleted',0)->get();
         if($businesscategories->isEmpty()){

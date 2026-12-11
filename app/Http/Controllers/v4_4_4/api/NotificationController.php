@@ -175,4 +175,104 @@ class NotificationController extends commonController
 
         return $this->successresponse(200, 'count', $count);
     }
+
+    /**
+     * Notification setting keys — all default true. A false value only
+     * suppresses the PUSH; the notification row is still saved.
+     */
+    const SETTING_KEYS = [
+        'notify_posts', 'notify_jobs', 'notify_events', 'notify_biodata',
+        'notify_policies', 'notify_likes', 'notify_comments',
+        'notify_meetings', 'notify_meeting_reminders', 'notify_birthdays',
+        'show_birthday',
+    ];
+
+    /**
+     * This user's settings row, created lazily with all defaults on.
+     * Returns null when the company DB lacks the table.
+     */
+    private function userSettings()
+    {
+        if (!$this->tablesReady('user_notification_settings')) {
+            return null;
+        }
+
+        $row = DB::connection('dynamic_connection')
+            ->table('user_notification_settings')
+            ->where('user_id', $this->userId)
+            ->first();
+
+        if (!$row) {
+            $data = ['user_id' => $this->userId, 'created_at' => now(), 'updated_at' => now()];
+            foreach (self::SETTING_KEYS as $key) {
+                $data[$key] = 1;
+            }
+            DB::connection('dynamic_connection')
+                ->table('user_notification_settings')
+                ->insertOrIgnore($data);
+            $row = (object) $data;
+        }
+
+        return $row;
+    }
+
+    /**
+     * GET user/settings — all notification preferences for this login user.
+     */
+    public function getSettings()
+    {
+        $row = $this->userSettings();
+        if (!$row) {
+            return $this->successresponse(500, 'message', 'Notification feature not available for this company');
+        }
+
+        $data = [];
+        foreach (self::SETTING_KEYS as $key) {
+            $data[$key] = (bool) ($row->$key ?? true);
+        }
+
+        return $this->successresponse(200, 'data', $data);
+    }
+
+    /**
+     * PUT user/settings — update any subset of the setting keys,
+     * returns the complete settings object.
+     */
+    public function updateSettings(Request $request)
+    {
+        $rules = [];
+        foreach (self::SETTING_KEYS as $key) {
+            $rules[$key] = 'nullable|boolean';
+        }
+        $validator = Validator::make($request->all(), $rules);
+        if ($validator->fails()) {
+            return $this->successresponse(422, 'message', $validator->errors()->first());
+        }
+
+        $row = $this->userSettings();
+        if (!$row) {
+            return $this->successresponse(500, 'message', 'Notification feature not available for this company');
+        }
+
+        $updates = [];
+        foreach (self::SETTING_KEYS as $key) {
+            if ($request->has($key)) {
+                $updates[$key] = $request->boolean($key) ? 1 : 0;
+            }
+        }
+        if (!empty($updates)) {
+            $updates['updated_at'] = now();
+            DB::connection('dynamic_connection')
+                ->table('user_notification_settings')
+                ->where('user_id', $this->userId)
+                ->update($updates);
+        }
+
+        $data = [];
+        foreach (self::SETTING_KEYS as $key) {
+            $data[$key] = (bool) ($updates[$key] ?? $row->$key ?? true);
+        }
+
+        return $this->successresponse(200, 'data', $data);
+    }
 }
