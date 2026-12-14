@@ -387,14 +387,15 @@ class JobController extends commonController
     
     public function destory($id)
     {
-        if ($this->rp['societymodule']['job']['delete'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-        
         $job = $this->jobModel::find($id);
-        
+
         if(!$job){
             return $this->errorresponse(404, 'message', 'No such job found!');
+        }
+
+        // owner, admin or moderator may delete
+        if (!$this->canDeleteContent($job->created_by, 'job')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
         
         // Delete file if it exists
@@ -498,14 +499,15 @@ class JobController extends commonController
     
     public function deleteJobComment($id)
     {
-        if ($this->rp['societymodule']['jobcomment']['delete'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $jobComment = $this->jobCommentModel::find($id);
-        
+
         if(!$jobComment){
             return $this->errorresponse(404, 'message', 'No such job comment found!');
+        }
+
+        // owner, admin or moderator may delete
+        if (!$this->canDeleteContent($jobComment->created_by, 'job')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
 
         $jobComment->update([

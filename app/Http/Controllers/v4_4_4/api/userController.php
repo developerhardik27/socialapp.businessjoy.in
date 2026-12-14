@@ -802,6 +802,13 @@ class userController extends commonController
                     'updated_at' => date('Y-m-d')
                 ]);
 
+                // can_moderate is admin-only: ignored when the requester is
+                // not a user admin
+                $isUserAdmin = ($this->rp['adminmodule']['user']['alldata'] ?? 0) == 1 || $this->userId == 1;
+                if ($isUserAdmin && $request->has('can_moderate')) {
+                    $userupdatedata['can_moderate'] = $request->boolean('can_moderate') ? 1 : 0;
+                }
+
                 if ($request->password != '') {
                     $userupdatedata['password'] = Hash::make($request->password);
                 }

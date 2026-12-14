@@ -222,6 +222,22 @@ class ApplicationController extends commonController
     }
 
     /**
+     * Non-admins must not modify another family's application at all.
+     */
+    private function isOtherFamilyApplication($application)
+    {
+        if (($this->rp['societymodule']['application']['alldata'] ?? 0) == 1) {
+            return false;
+        }
+        $myFamilyId = $this->requesterFamilyId();
+        $appFamilyId = $application->familyPersonId
+            ? $this->familyPersonModel::where('id', $application->familyPersonId)->value('family_id')
+            : null;
+
+        return !$myFamilyId || $appFamilyId != $myFamilyId;
+    }
+
+    /**
      * Non-admins must not see another family's Medical/Education application.
      */
     private function isSensitiveApplicationRestricted($application)
@@ -269,7 +285,7 @@ class ApplicationController extends commonController
         }
         
         $application = $this->applicationModel::find($id);
-        if(!$application || $this->isSensitiveApplicationRestricted($application)){
+        if(!$application || $this->isOtherFamilyApplication($application)){
             return $this->successresponse(404, 'message', 'Application not found');
         }
 
@@ -326,7 +342,7 @@ class ApplicationController extends commonController
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $application = $this->applicationModel::find($id);
-        if(!$application || $this->isSensitiveApplicationRestricted($application)){
+        if(!$application || $this->isOtherFamilyApplication($application)){
             return $this->successresponse(404, 'message', 'Application not found');
         }
 

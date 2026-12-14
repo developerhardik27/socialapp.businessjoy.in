@@ -440,14 +440,15 @@ class PostController extends commonController
     
     public function destory($id)
     {
-        if ($this->rp['societymodule']['post']['delete'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-        
         $post = $this->postModel::find($id);
-        
+
         if(!$post){
             return $this->errorresponse(404, 'message', 'No such post found!');
+        }
+
+        // owner, admin or moderator may delete
+        if (!$this->canDeleteContent($post->created_by, 'post')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
         
         // Delete files if they exist
@@ -564,14 +565,15 @@ class PostController extends commonController
     
     public function deletePostComment($id)
     {
-        if ($this->rp['societymodule']['postcomment']['delete'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $postComment = $this->postCommentModel::find($id);
-        
+
         if(!$postComment){
             return $this->errorresponse(404, 'message', 'No such post comment found!');
+        }
+
+        // owner, admin or moderator may delete
+        if (!$this->canDeleteContent($postComment->created_by, 'post')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
 
         $postComment->update([

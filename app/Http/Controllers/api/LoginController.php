@@ -289,6 +289,7 @@ class LoginController extends Controller
                     'default_page' => $user->default_page,
                     'family_person_id' => $user->family_person_id,
                     'member_id' => $member_id,
+                    'can_moderate' => (bool) ($user->can_moderate ?? false),
                 ],
                 'company' => [
                     'id' => $company->id,

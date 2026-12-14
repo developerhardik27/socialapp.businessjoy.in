@@ -126,6 +126,35 @@ class commonController extends Controller
         return trim((string) $part, '._-');
     }
 
+    /**
+     * True when the logged-in user is flagged can_moderate on the master
+     * users table (trusted members who may delete others' content).
+     * Returns false when the column does not exist yet.
+     */
+    protected function canModerate(): bool
+    {
+        try {
+            return (bool) DB::table('users')
+                ->where('id', $this->userId)
+                ->value('can_moderate');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Delete gate for posts/jobs/events/comments: allowed when the user
+     * created the item, is an admin (module alldata or super admin),
+     * or is a flagged moderator.
+     */
+    protected function canDeleteContent($createdBy, string $module): bool
+    {
+        $isOwner = $createdBy == $this->userId;
+        $isAdmin = ($this->rp['societymodule'][$module]['alldata'] ?? 0) == 1 || $this->userId == 1;
+
+        return $isOwner || $isAdmin || $this->canModerate();
+    }
+
     protected function executeTransaction(callable $callback)
     {
         $defaultDb = DB::connection();

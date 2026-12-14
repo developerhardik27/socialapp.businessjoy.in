@@ -115,6 +115,17 @@
                     <input type="text" id="pincode" name='pincode' class="form-control" placeholder="Pin Code" required>
                     <span class="error-msg" id="error-pincode" style="color: red"></span>
                 </div>
+                @if (session('user_permissions.adminmodule.user.alldata') == '1' || session('user_id') == 1)
+                    <div class="col-sm-12 mb-2">
+                        <div class="custom-control custom-switch">
+                            <input type="checkbox" class="custom-control-input" id="can_moderate" value="1">
+                            <label class="custom-control-label" for="can_moderate">Can moderate (delete others'
+                                posts, jobs, events &amp; comments)</label>
+                        </div>
+                        <small class="text-muted">Moderators can only delete content — no other admin
+                            rights.</small>
+                    </div>
+                @endif
                 <div class="col-sm-12">
                     <button type="button" data-toggle="tooltip" data-placement="bottom" data-original-title="Cancel"
                         class="btn btn-secondary float-right cancelbtn">
@@ -8252,6 +8263,7 @@
                         $('#contact_no').val(user.contact_no);
                         $('#pincode').val(user.pincode);
                         $('#user_role_permission').val(user.role_permissions);
+                        $('#can_moderate').prop('checked', user.can_moderate == 1);
                         country = user.country_id;
                         state = user.state_id;
                         city = user.city_id;
@@ -8636,6 +8648,7 @@
                 loadershow();
                 $('.error-msg').text('');
                 var formdata = new FormData($(this)[0]);
+                formdata.set('can_moderate', $('#can_moderate').is(':checked') ? '1' : '0');
                 $.ajax({
                     type: 'POST',
                     url: "{{ route('user.update', $edit_id) }}",

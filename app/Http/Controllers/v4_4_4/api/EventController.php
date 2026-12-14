@@ -488,14 +488,15 @@ class EventController extends commonController
     
     public function destory($id)
     {
-        if ($this->rp['societymodule']['event']['delete'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-        
         $event = $this->eventModel::find($id);
-        
+
         if(!$event){
             return $this->errorresponse(404, 'message', 'No such event found!');
+        }
+
+        // owner, admin or moderator may delete
+        if (!$this->canDeleteContent($event->created_by, 'event')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
         
         // Delete files if they exist
@@ -613,14 +614,15 @@ class EventController extends commonController
     
     public function deleteEventComment($id)
     {
-        if ($this->rp['societymodule']['eventcomment']['delete'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $eventComment = $this->eventCommentModel::find($id);
-        
+
         if(!$eventComment){
             return $this->errorresponse(404, 'message', 'No such event comment found!');
+        }
+
+        // owner, admin or moderator may delete
+        if (!$this->canDeleteContent($eventComment->created_by, 'event')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
 
         $eventComment->update([
