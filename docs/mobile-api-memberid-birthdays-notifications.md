@@ -203,11 +203,12 @@ Events, jobs and karobari meetings now accept and return optional map pins:
 | `latitude` | decimal / null | e.g. `23.0225050`, `null` = no pin |
 | `longitude` | decimal / null | e.g. `72.5713620` |
 
-**Saving** — send both with `addevent`, `event/update/{id}`, `addjob`,
-`job/update/{id}`, `addkarobarimeeting`, `karobarimeeting/update/{id}`
+**Saving** — send both with `addevent`, `updateevent/{id}` (PUT), `addjob`,
+`updatejob/{id}` (PUT), `addkarobarimeeting`, `updatekarobarimeeting/{id}` (PUT)
 alongside the existing text location fields (address text stays as-is).
-Both are optional. An update that **omits** them keeps the saved pin; send
-`null` explicitly to clear one.
+Both are optional. An update that **omits** the keys keeps the saved pin;
+to remove a pin send `latitude=` / `longitude=` as **empty values**
+(multipart has no `null` — empty is treated as null and clears it).
 
 **Reading** — returned in all list/detail/edit responses (`events.*`,
 `jobs.*`, `karobari_meetings.*` rows include both keys, `null` when no pin).

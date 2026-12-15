@@ -222,11 +222,11 @@ class KarobarimeetingController extends commonController
             'updated_by' => $this->userId
         ];
 
-        // pin is kept when the update sends no coordinates
-        if ($request->has('latitude')) {
+        // key present (even empty/null) clears or sets the pin; absent keeps it
+        if (array_key_exists('latitude', $request->all())) {
             $meetingData['latitude'] = $request->filled('latitude') ? $request->latitude : null;
         }
-        if ($request->has('longitude')) {
+        if (array_key_exists('longitude', $request->all())) {
             $meetingData['longitude'] = $request->filled('longitude') ? $request->longitude : null;
         }
         $meeting->update($meetingData);
