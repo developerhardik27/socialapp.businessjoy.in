@@ -1263,6 +1263,77 @@ class userController extends commonController
     }
 
 
+    /**
+     * List every login-capable user with their moderator flag (admin only).
+     */
+    public function moderators(Request $request)
+    {
+        $isUserAdmin = ($this->rp['adminmodule']['user']['alldata'] ?? 0) == 1 || $this->userId == 1;
+        if (!$isUserAdmin) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized', null, null, 403);
+        }
+
+        $usersres = User::where('is_deleted', 0)
+            ->where('is_active', 1)
+            ->select('id', 'family_person_id', 'firstname', 'lastname', 'contact_no', 'can_moderate');
+
+        if ($this->companyId != 1) {
+            $usersres->where('company_id', $this->companyId);
+        }
+
+        $users = $usersres->orderBy('firstname')->get()->map(function ($u) {
+            return [
+                'user_id'          => $u->id,
+                'family_person_id' => $u->family_person_id,
+                'name'             => trim($u->firstname . ' ' . $u->lastname),
+                'mobile'           => $u->contact_no,
+                'can_moderate'     => (bool) $u->can_moderate,
+            ];
+        });
+
+        return $this->successresponse(200, 'moderators', $users);
+    }
+
+    /**
+     * Turn can_moderate on/off for a user (admin only).
+     */
+    public function updateModerator(Request $request, string $id)
+    {
+        $isUserAdmin = ($this->rp['adminmodule']['user']['alldata'] ?? 0) == 1 || $this->userId == 1;
+        if (!$isUserAdmin) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized', null, null, 403);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'can_moderate' => 'required|boolean',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->successresponse(422, 'message', $validator->errors()->first());
+        }
+
+        $userres = User::where('id', $id)->where('is_deleted', 0);
+        if ($this->companyId != 1) {
+            $userres->where('company_id', $this->companyId);
+        }
+        $user = $userres->first();
+        if (!$user) {
+            return $this->successresponse(404, 'message', 'User not found');
+        }
+
+        $user->can_moderate = $request->boolean('can_moderate');
+        $user->updated_by = $this->userId;
+        $user->save();
+
+        return $this->successresponse(200, 'user', [
+            'user_id'          => $user->id,
+            'family_person_id' => $user->family_person_id,
+            'name'             => trim($user->firstname . ' ' . $user->lastname),
+            'mobile'           => $user->contact_no,
+            'can_moderate'     => (bool) $user->can_moderate,
+        ]);
+    }
+
     private function getPermissionValue($module, $submodule, $action, $request, $type)
     {
         $isAdmin = $this->userId == 1;

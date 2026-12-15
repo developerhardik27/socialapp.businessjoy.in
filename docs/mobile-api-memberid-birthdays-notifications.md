@@ -191,3 +191,71 @@ POST /api/device/unregister  { push_token: "ExponentPushToken[...]" }
 
 Register after login on a **physical device** (Expo tokens are not issued to
 simulators). Re-register on every login and after a logout/login switch.
+
+---
+
+## 6. Location pins (latitude / longitude)
+
+Events, jobs and karobari meetings now accept and return optional map pins:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `latitude` | decimal / null | e.g. `23.0225050`, `null` = no pin |
+| `longitude` | decimal / null | e.g. `72.5713620` |
+
+**Saving** — send both with `addevent`, `event/update/{id}`, `addjob`,
+`job/update/{id}`, `addkarobarimeeting`, `karobarimeeting/update/{id}`
+alongside the existing text location fields (address text stays as-is).
+Both are optional. An update that **omits** them keeps the saved pin; send
+`null` explicitly to clear one.
+
+**Reading** — returned in all list/detail/edit responses (`events.*`,
+`jobs.*`, `karobari_meetings.*` rows include both keys, `null` when no pin).
+
+Sample event row:
+
+```json
+{
+  "id": 12,
+  "title": "Annual Function",
+  "building_name": "Community Hall",
+  "landmark": "Near Temple",
+  "area": "Maninagar",
+  "latitude": "23.0225050",
+  "longitude": "72.5713620"
+}
+```
+
+---
+
+## 7. Moderator management (admin only)
+
+| Route | Name | Access |
+|-------|------|--------|
+| `GET /api/moderators` | `moderator.index` | user admin (`adminmodule.user.alldata`) |
+| `PUT /api/moderator/{user_id}` | `moderator.update` | same |
+
+`GET /api/moderators` — every login-capable user in the company:
+
+```json
+{
+  "status": 200,
+  "moderators": [
+    { "user_id": 7, "family_person_id": 42, "name": "Amit Patel",
+      "mobile": "9876543210", "can_moderate": true },
+    { "user_id": 9, "family_person_id": 58, "name": "Ravi Shah",
+      "mobile": "9898989898", "can_moderate": false }
+  ]
+}
+```
+
+`PUT /api/moderator/{user_id}` — body `{ "can_moderate": true }` (or `false`);
+returns the updated user:
+
+```json
+{ "status": 200, "user": { "user_id": 9, "family_person_id": 58,
+    "name": "Ravi Shah", "mobile": "9898989898", "can_moderate": true } }
+```
+
+Non-admins get HTTP 403. `can_moderate` is checked live on every delete, so
+switching it off removes delete access immediately — no re-login needed.

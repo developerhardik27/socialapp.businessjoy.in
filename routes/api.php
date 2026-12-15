@@ -240,6 +240,8 @@ Route::middleware(['checkToken'])->group(function () {
         Route::put('/user/delete/{id}', 'destroy')->name('user.delete');
         Route::post('/user/changepassword/{id}', 'changepassword')->name('user.changepassword');
         Route::post('/user/setdefaultpage/{id}', 'setdefaultpage')->name('user.setdefaultpage');
+        Route::get('/moderators', 'moderators')->name('moderator.index');
+        Route::put('/moderator/{id}', 'updateModerator')->name('moderator.update');
 
         Route::get('/userrolepermission', action: 'userrolepermissionindex')->name('userrolepermission.index');
         Route::post('/userrolepermission/insert', 'storeuserrolepermission')->name('userrolepermission.store');

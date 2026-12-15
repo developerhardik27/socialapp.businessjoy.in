@@ -181,6 +181,8 @@ class EventController extends commonController
             'event_time_to'    => 'nullable|date_format:H:i',
             'event_status'     => 'nullable|string',
             'event_type'       => 'nullable|string',
+            'latitude'         => 'nullable|numeric|between:-90,90',
+            'longitude'        => 'nullable|numeric|between:-180,180',
         ]);
 
         if ($validator->fails()) {
@@ -204,6 +206,8 @@ class EventController extends commonController
             'state_id'        => $request->state_id,
             'city_id'         => $request->city_id,
             'pincode'         => $request->pincode,
+            'latitude'        => $request->latitude,
+            'longitude'       => $request->longitude,
             'created_by'      => $this->userId,
             'updated_by'      => $this->userId,
         ]);
@@ -375,12 +379,14 @@ class EventController extends commonController
             'event_time_to' => 'nullable|date_format:H:i',
             'event_status' => 'nullable|string',
             'event_type' => 'nullable|string',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
-        
+
         if ($validator->fails()) {
             return $this->successresponse(422, 'message', $validator->errors()->first());
         }
-        
+
         $event = $this->eventModel::find($id);
         
         if(!$event){
@@ -406,6 +412,14 @@ class EventController extends commonController
             'pincode' => $request->pincode,
             'updated_by' => $this->userId,
         ];
+
+        // pin is kept when the update sends no coordinates
+        if ($request->has('latitude')) {
+            $updateData['latitude'] = $request->latitude;
+        }
+        if ($request->has('longitude')) {
+            $updateData['longitude'] = $request->longitude;
+        }
         
         // Handle Image Upload
         if ($request->hasFile('images')) {

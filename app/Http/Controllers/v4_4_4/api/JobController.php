@@ -176,6 +176,8 @@ class JobController extends commonController
             'company_name' => 'nullable|string',
             'salary_from' => 'nullable|integer',
             'salary_to' => 'nullable|integer',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         if ($validator->fails()) {
@@ -197,6 +199,8 @@ class JobController extends commonController
             'company_pincode' => $request->company_pincode,
             'salary_from' => $request->salary_from,
             'salary_to' => $request->salary_to,
+            'latitude' => $request->latitude,
+            'longitude' => $request->longitude,
             'created_by' => $this->userId,
         ]);
 
@@ -326,12 +330,14 @@ class JobController extends commonController
             'company_name' => 'nullable|string',
             'salary_from' => 'nullable|integer',
             'salary_to' => 'nullable|integer',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
-        
+
         if ($validator->fails()) {
             return $this->successresponse(422, 'message', $validator->errors()->first());
         }
-        
+
         $job = $this->jobModel::find($id);
         
         if(!$job){
@@ -355,7 +361,15 @@ class JobController extends commonController
             'salary_to' => $request->salary_to,
             'updated_by' => $this->userId,
         ];
-        
+
+        // pin is kept when the update sends no coordinates
+        if ($request->has('latitude')) {
+            $updateData['latitude'] = $request->latitude;
+        }
+        if ($request->has('longitude')) {
+            $updateData['longitude'] = $request->longitude;
+        }
+
         // Handle Image Upload
         if ($request->hasFile('image')) {
             // Delete old image if exists

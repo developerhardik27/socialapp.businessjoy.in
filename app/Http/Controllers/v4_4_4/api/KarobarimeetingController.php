@@ -102,8 +102,10 @@ class KarobarimeetingController extends commonController
             'state_id' => 'nullable|integer',
             'city_id' => 'nullable|integer',
             'pincode' => 'nullable|integer',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
-        
+
         if ($validator->fails()) {
             return $this->successresponse(422, 'message', $validator->errors());
         }
@@ -119,6 +121,8 @@ class KarobarimeetingController extends commonController
             'state_id' => $request->state_id,
             'city_id' => $request->city_id,
             'pincode' => $request->pincode,
+            'latitude' => $request->latitude,
+            'longitude' => $request->longitude,
             'created_by' => $this->userId,
         ]);
         
@@ -187,12 +191,14 @@ class KarobarimeetingController extends commonController
             'state_id' => 'nullable|integer',
             'city_id' => 'nullable|integer',
             'pincode' => 'nullable|integer',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
-        
+
         if ($validator->fails()) {
             return $this->successresponse(422, 'message', $validator->errors());
         }
-        
+
         $meeting = $this->karobarimeetingModel::find($id);
         if(!$meeting){
             return $this->successresponse(404, 'message', 'Meeting not found');
@@ -201,7 +207,7 @@ class KarobarimeetingController extends commonController
         $oldDate = $meeting->meeting_date;
         $oldTimeFrom = $meeting->meeting_time_from;
 
-        $meeting->update([
+        $meetingData = [
             'meeting_name' => $request->meeting_name,
             'meeting_date' => $request->meeting_date,
             'meeting_time_from' => $request->meeting_time_from,
@@ -214,7 +220,16 @@ class KarobarimeetingController extends commonController
             'city_id' => $request->city_id,
             'pincode' => $request->pincode,
             'updated_by' => $this->userId
-        ]);
+        ];
+
+        // pin is kept when the update sends no coordinates
+        if ($request->has('latitude')) {
+            $meetingData['latitude'] = $request->latitude;
+        }
+        if ($request->has('longitude')) {
+            $meetingData['longitude'] = $request->longitude;
+        }
+        $meeting->update($meetingData);
 
         if ($oldDate != $meeting->meeting_date || $oldTimeFrom != $meeting->meeting_time_from) {
             // reminders must follow the new meeting time
