@@ -79,6 +79,16 @@
                     <input type="text" class="form-control" name="pincode" id="pincode" maxlength="10"
                         onkeyup="this.value=this.value.replace(/[^\d]/g,'')" placeholder="Pincode" />
                 </div>
+                <div class="col-sm-6 mb-2">
+                    <label class="form-label" for="latitude">Latitude:</label>
+                    <input type="number" step="any" class="form-control" name="latitude" id="latitude"
+                        placeholder="e.g. 23.0225050" />
+                </div>
+                <div class="col-sm-6 mb-2">
+                    <label class="form-label" for="longitude">Longitude:</label>
+                    <input type="number" step="any" class="form-control" name="longitude" id="longitude"
+                        placeholder="e.g. 72.5713620" />
+                </div>
                 <div class="col-sm-4 mb-2">
                     <label class="form-label" for="country_id">Country:</label>
                     <select name="country_id" class="form-control" id="country_id">
@@ -351,6 +361,8 @@
                             $('#landmark').val(data.landmark);
                             $('#area').val(data.area);
                             $('#pincode').val(data.pincode);
+                            $('#latitude').val(data.latitude);
+                            $('#longitude').val(data.longitude);
                             if (data.country_id) {
                                 $('#country_id').val(data.country_id);
                                 loadStates(data.country_id, data.state_id, data.city_id);

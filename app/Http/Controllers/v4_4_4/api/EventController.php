@@ -206,8 +206,8 @@ class EventController extends commonController
             'state_id'        => $request->state_id,
             'city_id'         => $request->city_id,
             'pincode'         => $request->pincode,
-            'latitude'        => $request->latitude,
-            'longitude'       => $request->longitude,
+            'latitude'        => $request->filled('latitude') ? $request->latitude : null,
+            'longitude'       => $request->filled('longitude') ? $request->longitude : null,
             'created_by'      => $this->userId,
             'updated_by'      => $this->userId,
         ]);
@@ -415,10 +415,10 @@ class EventController extends commonController
 
         // pin is kept when the update sends no coordinates
         if ($request->has('latitude')) {
-            $updateData['latitude'] = $request->latitude;
+            $updateData['latitude'] = $request->filled('latitude') ? $request->latitude : null;
         }
         if ($request->has('longitude')) {
-            $updateData['longitude'] = $request->longitude;
+            $updateData['longitude'] = $request->filled('longitude') ? $request->longitude : null;
         }
         
         // Handle Image Upload

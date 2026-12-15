@@ -455,6 +455,8 @@
 
                     var venue = [event.building_name, event.landmark, event.area, event.pincode]
                         .filter(Boolean).join(', ') || '-';
+                    var mapLink = (event.latitude && event.longitude) ?
+                        `<a href="https://www.google.com/maps?q=${event.latitude},${event.longitude}" target="_blank">View on map</a>` : '-';
 
                     var fields = {
                         'Title': event.title || '-',
@@ -466,6 +468,7 @@
                         'Type': event.event_type || '-',
                         'Status': event.event_status || '-',
                         'Venue': venue,
+                        'Map': mapLink,
                         'Posted By': event.family_person_name || '-',
                         'Total Likes': event.total_likes || 0,
                         'Total Comments': event.total_comments || 0,

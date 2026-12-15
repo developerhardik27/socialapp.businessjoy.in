@@ -446,6 +446,8 @@
                         'Description': job.description || '-',
                         'Company': job.company_name || '-',
                         'Company Address': address,
+                        'Map': (job.latitude && job.longitude) ?
+                            `<a href="https://www.google.com/maps?q=${job.latitude},${job.longitude}" target="_blank">View on map</a>` : '-',
                         'Salary': salary,
                         'Posted By': job.family_person_name || '-',
                         'Total Likes': job.total_likes || 0,

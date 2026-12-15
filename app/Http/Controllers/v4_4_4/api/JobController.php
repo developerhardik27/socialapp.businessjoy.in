@@ -199,8 +199,8 @@ class JobController extends commonController
             'company_pincode' => $request->company_pincode,
             'salary_from' => $request->salary_from,
             'salary_to' => $request->salary_to,
-            'latitude' => $request->latitude,
-            'longitude' => $request->longitude,
+            'latitude' => $request->filled('latitude') ? $request->latitude : null,
+            'longitude' => $request->filled('longitude') ? $request->longitude : null,
             'created_by' => $this->userId,
         ]);
 
@@ -364,10 +364,10 @@ class JobController extends commonController
 
         // pin is kept when the update sends no coordinates
         if ($request->has('latitude')) {
-            $updateData['latitude'] = $request->latitude;
+            $updateData['latitude'] = $request->filled('latitude') ? $request->latitude : null;
         }
         if ($request->has('longitude')) {
-            $updateData['longitude'] = $request->longitude;
+            $updateData['longitude'] = $request->filled('longitude') ? $request->longitude : null;
         }
 
         // Handle Image Upload

@@ -95,6 +95,16 @@
                         placeholder="Pincode" />
                 </div>
                 <div class="col-sm-4 mb-2">
+                    <label class="form-label" for="latitude">Latitude:</label>
+                    <input type="number" step="any" class="form-control" name="latitude" id="latitude"
+                        placeholder="e.g. 23.0225050" />
+                </div>
+                <div class="col-sm-4 mb-2">
+                    <label class="form-label" for="longitude">Longitude:</label>
+                    <input type="number" step="any" class="form-control" name="longitude" id="longitude"
+                        placeholder="e.g. 72.5713620" />
+                </div>
+                <div class="col-sm-4 mb-2">
                     <label class="form-label" for="salary_from">Salary From:</label>
                     <input type="number" class="form-control" name="salary_from" id="salary_from"
                         min="0" placeholder="Salary From" />
@@ -293,6 +303,8 @@
                             $('#company_landmark').val(data.company_landmark);
                             $('#company_area').val(data.company_area);
                             $('#company_pincode').val(data.company_pincode);
+                            $('#latitude').val(data.latitude);
+                            $('#longitude').val(data.longitude);
                             $('#salary_from').val(data.salary_from);
                             $('#salary_to').val(data.salary_to);
                             if (data.company_country_id) {

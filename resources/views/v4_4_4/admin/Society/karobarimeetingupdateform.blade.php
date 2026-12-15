@@ -81,6 +81,16 @@
                     <input type="number" class="form-control" name="pincode" id="pincode"
                         placeholder="Pincode" />
                 </div>
+                <div class="col-sm-4 mb-2">
+                    <label class="form-label" for="latitude">Latitude:</label>
+                    <input type="number" step="any" class="form-control" name="latitude" id="latitude"
+                        placeholder="e.g. 23.0225050" />
+                </div>
+                <div class="col-sm-4 mb-2">
+                    <label class="form-label" for="longitude">Longitude:</label>
+                    <input type="number" step="any" class="form-control" name="longitude" id="longitude"
+                        placeholder="e.g. 72.5713620" />
+                </div>
                 <div class="col-sm-12">
                     <button type="reset" id="resetbtn" data-toggle="tooltip" data-placement="bottom"
                         data-original-title="Cancel" class="btn iq-bg-danger float-right">Cancel</button>
@@ -202,6 +212,8 @@
                             $('#area').val(meetingData.area);
                             $('#country_id').val(meetingData.country_id);
                             $('#pincode').val(meetingData.pincode);
+                            $('#latitude').val(meetingData.latitude);
+                            $('#longitude').val(meetingData.longitude);
 
                             if (meetingData.country_id) {
                                 loadStates(meetingData.country_id, $('#state_id'), meetingData

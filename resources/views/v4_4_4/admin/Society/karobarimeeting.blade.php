@@ -288,6 +288,8 @@
                             'State': meeting.address_state_name || '-',
                             'Country': meeting.address_country_name || '-',
                             'Pincode': meeting.pincode || '-',
+                            'Map': (meeting.latitude && meeting.longitude) ?
+                                `<a href="https://www.google.com/maps?q=${meeting.latitude},${meeting.longitude}" target="_blank">View on map</a>` : '-',
                             'Created On': (meeting.created_at || '-').split('T')[0]
                         };
                         $.each(fields, function(label, value) {
