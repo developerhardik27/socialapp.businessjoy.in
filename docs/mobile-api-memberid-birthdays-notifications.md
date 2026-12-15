@@ -233,7 +233,7 @@ Sample event row:
 
 | Route | Name | Access |
 |-------|------|--------|
-| `GET /api/moderators` | `moderator.index` | user admin (`adminmodule.user.alldata`) |
+| `GET /api/moderators` | `moderator.index` | any admin (any `alldata` permission or super-admin) |
 | `PUT /api/moderator/{user_id}` | `moderator.update` | same |
 
 `GET /api/moderators` — every login-capable user in the company:

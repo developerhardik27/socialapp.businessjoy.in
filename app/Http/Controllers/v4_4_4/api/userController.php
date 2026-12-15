@@ -1264,12 +1264,29 @@ class userController extends commonController
 
 
     /**
+     * Any user with an alldata permission is treated as an app admin.
+     */
+    private function isAppAdmin(): bool
+    {
+        if ($this->userId == 1) {
+            return true;
+        }
+        foreach ((array) $this->rp as $module) {
+            foreach ((array) $module as $submodule) {
+                if (((($submodule['alldata'] ?? 0)) == 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * List every login-capable user with their moderator flag (admin only).
      */
     public function moderators(Request $request)
     {
-        $isUserAdmin = ($this->rp['adminmodule']['user']['alldata'] ?? 0) == 1 || $this->userId == 1;
-        if (!$isUserAdmin) {
+        if (!$this->isAppAdmin()) {
             return $this->successresponse(403, 'message', 'You are Unauthorized', null, null, 403);
         }
 
@@ -1299,8 +1316,7 @@ class userController extends commonController
      */
     public function updateModerator(Request $request, string $id)
     {
-        $isUserAdmin = ($this->rp['adminmodule']['user']['alldata'] ?? 0) == 1 || $this->userId == 1;
-        if (!$isUserAdmin) {
+        if (!$this->isAppAdmin()) {
             return $this->successresponse(403, 'message', 'You are Unauthorized', null, null, 403);
         }
 
