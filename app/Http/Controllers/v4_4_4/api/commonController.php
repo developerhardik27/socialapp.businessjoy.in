@@ -129,15 +129,24 @@ class commonController extends Controller
     /**
      * True when the logged-in user is flagged can_moderate on the master
      * users table (trusted members who may delete others' content).
+     * Reads the live DB row on every call — turning the flag off revokes
+     * delete access immediately, no re-login needed.
      * Returns false when the column does not exist yet.
      */
     protected function canModerate(): bool
     {
         try {
-            return (bool) DB::table('users')
+            $flag = (bool) DB::table('users')
                 ->where('id', $this->userId)
                 ->value('can_moderate');
+            Log::debug('canModerate check', [
+                'user_id' => $this->userId,
+                'can_moderate' => $flag,
+                'db' => DB::connection()->getDatabaseName(),
+            ]);
+            return $flag;
         } catch (\Throwable $e) {
+            Log::warning('canModerate check failed: ' . $e->getMessage());
             return false;
         }
     }
