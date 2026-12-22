@@ -68,6 +68,24 @@ class NotificationService
     }
 
     /**
+     * Notify all admins (role = 1) and live-flagged moderators
+     * (users.can_moderate, read fresh) of this company.
+     */
+    public function notifyAdminsAndModerators(string $type, string $title, string $body, string $itemType, $itemId)
+    {
+        $recipientIds = DB::connection()->table('users')
+            ->where('company_id', $this->companyId)
+            ->where('is_deleted', 0)
+            ->where(function ($q) {
+                $q->where('role', 1)->orWhere('can_moderate', 1);
+            })
+            ->pluck('id')
+            ->all();
+
+        $this->createAndPush($recipientIds, $type, $title, $body, $itemType, $itemId);
+    }
+
+    /**
      * Notify an explicit list of users (actor excluded by createAndPush).
      */
     public function notifyUsers(array $recipientIds, string $type, string $title, string $body, string $itemType, $itemId)
@@ -174,6 +192,9 @@ class NotificationService
             return $id && $id != $this->actorId;
         })));
 
+        // blocked pairs (either direction) never notify each other
+        $recipientIds = $this->filterBlockedRecipients($recipientIds);
+
         if (empty($recipientIds)) {
             Log::info("NotificationService: {$type}/{$itemType}#{$itemId} skipped - no recipients (actor {$this->actorId} excluded)");
             return;
@@ -212,6 +233,39 @@ class NotificationService
 
         Log::info('NotificationService: ' . count($created) . " notification(s) created for {$type}/{$itemType}#{$itemId} by actor {$this->actorId}");
         $this->push($created, $type, $title, $body, $itemType, $itemId);
+    }
+
+    /**
+     * Drop recipients who blocked the actor or whom the actor blocked.
+     * Reports/admin alerts still reach admins since admins can't be blocked.
+     */
+    protected function filterBlockedRecipients(array $recipientIds): array
+    {
+        if (empty($recipientIds)) {
+            return $recipientIds;
+        }
+        try {
+            if (!DB::connection('dynamic_connection')->getSchemaBuilder()->hasTable('blocked_users')) {
+                return $recipientIds;
+            }
+            $blocked = DB::connection('dynamic_connection')->table('blocked_users')
+                ->where(function ($q) use ($recipientIds) {
+                    $q->where('user_id', $this->actorId)->whereIn('blocked_user_id', $recipientIds);
+                })
+                ->orWhere(function ($q) use ($recipientIds) {
+                    $q->where('blocked_user_id', $this->actorId)->whereIn('user_id', $recipientIds);
+                })
+                ->select('user_id', 'blocked_user_id')
+                ->get();
+
+            $hidden = $blocked->map(function ($r) {
+                return $r->user_id == $this->actorId ? $r->blocked_user_id : $r->user_id;
+            })->unique()->all();
+
+            return array_values(array_diff($recipientIds, $hidden));
+        } catch (\Throwable $e) {
+            return $recipientIds;
+        }
     }
 
     /**

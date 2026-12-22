@@ -58,6 +58,7 @@ class JobController extends commonController
         
         $jobs = $this->jobModel::leftJoin('family_person', 'jobs.familyPersonId', '=', 'family_person.id')
         ->where('jobs.is_deleted', 0)
+        ->whereNotIn('jobs.created_by', $this->hiddenByBlockUserIds())
         ->select(
             'jobs.*',
             'family_person.full_name as family_person_name'
@@ -98,6 +99,7 @@ class JobController extends commonController
         $comments = $this->jobCommentModel::leftJoin('family_person', 'job_comment.family_person_id', '=', 'family_person.id')
             ->whereIn('job_comment.job_id', $jobIds)
             ->where('job_comment.is_deleted', 0)
+            ->whereNotIn('job_comment.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'job_comment.*',
                 'family_person.full_name as family_person_name'
@@ -109,6 +111,7 @@ class JobController extends commonController
         $likes = $this->jobLikeModel::leftJoin('family_person', 'job_like.family_person_id', '=', 'family_person.id')
             ->whereIn('job_like.job_id', $jobIds)
             ->where('job_like.is_deleted', 0)
+            ->whereNotIn('job_like.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'job_like.*',
                 'family_person.full_name as family_person_name'
@@ -242,6 +245,7 @@ class JobController extends commonController
         $job = $this->jobModel::leftJoin('family_person', 'jobs.familyPersonId', '=', 'family_person.id')
             ->where('jobs.id', $id)
             ->where('jobs.is_deleted', 0)
+            ->whereNotIn('jobs.created_by', $this->hiddenByBlockUserIds())
             ->select(
                 'jobs.*',
                 'family_person.full_name as family_person_name'
@@ -256,6 +260,7 @@ class JobController extends commonController
         $comments = $this->jobCommentModel::leftJoin('family_person', 'job_comment.family_person_id', '=', 'family_person.id')
             ->where('job_comment.job_id', $id)
             ->where('job_comment.is_deleted', 0)
+            ->whereNotIn('job_comment.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'job_comment.*',
                 'family_person.full_name as family_person_name'
@@ -275,6 +280,7 @@ class JobController extends commonController
         $likes = $this->jobLikeModel::leftJoin('family_person', 'job_like.family_person_id', '=', 'family_person.id')
             ->where('job_like.job_id', $id)
             ->where('job_like.is_deleted', 0)
+            ->whereNotIn('job_like.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'job_like.*',
                 'family_person.full_name as family_person_name'

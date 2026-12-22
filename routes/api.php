@@ -923,6 +923,23 @@ Route::middleware(['checkToken'])->group(function () {
         Route::put('/user/settings', 'updateSettings')->name('user.settings.update');
     });
 
+    $reportController = getversion('ReportController');
+    Route::controller($reportController)->group(function () {
+        Route::post('/report', 'store')->name('report.store');
+        Route::get('/reports', 'index')->name('report.index');
+        Route::put('/report/{type}/{item_id}', 'resolve')->name('report.resolve');
+    });
+
+    $blockController = getversion('BlockController');
+    Route::controller($blockController)->group(function () {
+        Route::post('/block/{id}', 'store')->name('block.store');
+        Route::delete('/block/{id}', 'destroy')->name('block.destroy');
+        Route::get('/blocked', 'index')->name('block.index');
+    });
+
+    $appConfigController = getversion('AppConfigController');
+    Route::get('/app-config', [$appConfigController, 'show'])->name('appconfig.show');
+
     $BiodataController = getversion('BiodataController');
     Route::controller($BiodataController)->group(function () {
         Route::get('/biodata', 'index')->name('biodata.index');

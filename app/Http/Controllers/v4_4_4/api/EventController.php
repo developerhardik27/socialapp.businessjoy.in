@@ -58,6 +58,7 @@ class EventController extends commonController
         
         $events = $this->eventModel::leftJoin('family_person', 'events.familyPersonId', '=', 'family_person.id')
         ->where('events.is_deleted', 0)
+        ->whereNotIn('events.created_by', $this->hiddenByBlockUserIds())
         ->select(
             'events.*',
             'family_person.full_name as family_person_name'
@@ -99,6 +100,7 @@ class EventController extends commonController
         $comments = $this->eventCommentModel::leftJoin('family_person', 'events_comment.family_person_id', '=', 'family_person.id')
             ->whereIn('events_comment.event_id', $eventIds)
             ->where('events_comment.is_deleted', 0)
+            ->whereNotIn('events_comment.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'events_comment.*',
                 'family_person.full_name as family_person_name'
@@ -110,6 +112,7 @@ class EventController extends commonController
         $likes = $this->eventLikeModel::leftJoin('family_person', 'events_like.family_person_id', '=', 'family_person.id')
             ->whereIn('events_like.event_id', $eventIds)
             ->where('events_like.is_deleted', 0)
+            ->whereNotIn('events_like.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'events_like.*',
                 'family_person.full_name as family_person_name'
@@ -286,6 +289,7 @@ class EventController extends commonController
         $event = $this->eventModel::leftJoin('family_person', 'events.familyPersonId', '=', 'family_person.id')
             ->where('events.id', $id)
             ->where('events.is_deleted', 0)
+            ->whereNotIn('events.created_by', $this->hiddenByBlockUserIds())
             ->select(
                 'events.*',
                 'family_person.full_name as family_person_name'
@@ -300,6 +304,7 @@ class EventController extends commonController
         $comments = $this->eventCommentModel::leftJoin('family_person', 'events_comment.family_person_id', '=', 'family_person.id')
             ->where('events_comment.event_id', $id)
             ->where('events_comment.is_deleted', 0)
+            ->whereNotIn('events_comment.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'events_comment.*',
                 'family_person.full_name as family_person_name'
@@ -319,6 +324,7 @@ class EventController extends commonController
         $likes = $this->eventLikeModel::leftJoin('family_person', 'events_like.family_person_id', '=', 'family_person.id')
             ->where('events_like.event_id', $id)
             ->where('events_like.is_deleted', 0)
+            ->whereNotIn('events_like.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'events_like.*',
                 'family_person.full_name as family_person_name'

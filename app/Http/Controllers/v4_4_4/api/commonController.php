@@ -6,11 +6,15 @@ use Throwable;
 use App\Models\company;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use App\Http\Controllers\Controller;
 
 class commonController extends Controller
 {
     public $companyVersion;
+
+    /** @var array|null per-request cache for hiddenByBlockUserIds() */
+    protected $hiddenBlockIds = null;
 
     public function dbname($id = null)
     {
@@ -149,6 +153,66 @@ class commonController extends Controller
             Log::warning('canModerate check failed: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Any user with an alldata permission on any module, or super admin.
+     */
+    protected function isAppAdmin(): bool
+    {
+        if ($this->userId == 1) {
+            return true;
+        }
+        foreach ((array) $this->rp as $module) {
+            foreach ((array) $module as $submodule) {
+                if (($submodule['alldata'] ?? 0) == 1) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Content moderation rights: app admin or a live-flagged moderator
+     * (can_moderate is read from the DB on every call).
+     */
+    protected function isModeratorOrAdmin(): bool
+    {
+        return $this->isAppAdmin() || $this->canModerate();
+    }
+
+    /**
+     * Master user ids hidden from the current viewer by a block in either
+     * direction (viewer blocked them, or they blocked the viewer).
+     * Admins/moderators see everything so they can handle reports.
+     */
+    protected function hiddenByBlockUserIds(): array
+    {
+        if ($this->hiddenBlockIds !== null) {
+            return $this->hiddenBlockIds;
+        }
+        $this->hiddenBlockIds = [];
+        try {
+            if ($this->isModeratorOrAdmin()) {
+                return $this->hiddenBlockIds;
+            }
+            if (!Schema::connection('dynamic_connection')->hasTable('blocked_users')) {
+                return $this->hiddenBlockIds;
+            }
+            $table = DB::connection('dynamic_connection')->table('blocked_users');
+            $this->hiddenBlockIds = $table->where('blocked_users.user_id', $this->userId)
+                ->pluck('blocked_user_id')
+                ->merge(
+                    DB::connection('dynamic_connection')->table('blocked_users')
+                        ->where('blocked_user_id', $this->userId)
+                        ->pluck('user_id')
+                )
+                ->unique()->values()->all();
+        } catch (\Throwable $e) {
+            $this->hiddenBlockIds = [];
+        }
+        return $this->hiddenBlockIds;
     }
 
     /**

@@ -260,3 +260,69 @@ returns the updated user:
 
 Non-admins get HTTP 403. `can_moderate` is checked live on every delete, so
 switching it off removes delete access immediately — no re-login needed.
+
+---
+
+## 8. Content reporting
+
+| Route | Name | Access |
+|-------|------|--------|
+| `POST /api/report` | `report.store` | any logged-in member |
+| `GET /api/reports?status=pending` | `report.index` | admins + moderators |
+| `PUT /api/report/{type}/{item_id}` | `report.resolve` | admins + moderators |
+
+`POST report` body:
+
+```json
+{ "type": "post|job|event|comment", "item_id": 12, "reason": "spam",
+  "details": "optional", "parent_type": "post|job|event" }
+```
+
+`parent_type` is required only for `type: "comment"`. One report per user per
+item — a duplicate returns status `409`. New reports push + bell-notify all
+admins and moderators; the reporter's identity is never exposed in `GET
+reports`.
+
+`GET reports` returns one row per reported item:
+
+```json
+{ "status": 200, "reports": [
+  { "type": "post", "item_id": 12, "parent_type": null, "parent_id": null,
+    "text": "post text…", "author": "Amit Patel", "report_count": 3,
+    "reasons": ["spam", "abuse"], "latest_report_at": "2026-12-22 10:30:00" } ] }
+```
+
+`PUT report/{type}/{item_id}` body `{ "action": "delete" }` or
+`{ "action": "keep" }` — `delete` soft-deletes the item, both mark all its
+reports `resolved`. For `type: "comment"` also send `parent_type`.
+
+## 9. Blocking
+
+| Route | Name |
+|-------|------|
+| `POST /api/block/{user_id}` | `block.store` |
+| `DELETE /api/block/{user_id}` | `block.destroy` |
+| `GET /api/blocked` | `block.index` |
+
+Blocking an admin returns 403 ("Admins cannot be blocked"). `GET blocked`:
+
+```json
+{ "status": 200, "blocked": [
+  { "user_id": 9, "family_person_id": 58, "name": "Ravi Shah",
+    "photo": "uploads/…", "blocked_at": "2026-12-22 10:35:00" } ] }
+```
+
+Once blocked, post/job/event/comment lists, details, like+comment counts and
+notifications hide the other member's content in **both directions**. Admins
+and moderators see everything.
+
+## 10. App config (map endpoints)
+
+```
+GET /api/app-config   →   { "status": 200, "config": {
+  "map_tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "address_lookup_url": "https://nominatim.openstreetmap.org/reverse" } }
+```
+
+Fetch at startup; values are server-configurable (`config/mobile.php` /
+`MAP_TILE_URL`, `ADDRESS_LOOKUP_URL` env keys) without an app update.

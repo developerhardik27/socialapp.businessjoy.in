@@ -24,6 +24,18 @@ class NotificationController extends commonController
         $this->notificationModel = $this->getmodel('Notification');
         $this->userDeviceModel = $this->getmodel('UserDevice');
 
+        // permissions for the admin/moderator exemption in block filtering;
+        // a missing row simply means "regular member" here
+        try {
+            $this->rp = json_decode(
+                DB::connection('dynamic_connection')->table('user_permissions')
+                    ->where('user_id', $this->userId)->value('rp') ?? '{}',
+                true
+            );
+        } catch (\Throwable $e) {
+            $this->rp = [];
+        }
+
     }
 
     // true only when the resolved company DB actually has the notification tables
@@ -103,6 +115,7 @@ class NotificationController extends commonController
         $notifications = $this->notificationModel
             ::leftJoin($this->masterdbname . '.users as actor', 'actor.id', '=', 'notifications.actor_id')
             ->where('notifications.user_id', $this->userId)
+            ->whereNotIn('notifications.actor_id', $this->hiddenByBlockUserIds())
             ->when($request->get('unread'), function ($q) {
                 $q->where('notifications.is_read', 0);
             })
@@ -171,6 +184,7 @@ class NotificationController extends commonController
         }
         $count = $this->notificationModel::where('user_id', $this->userId)
             ->where('is_read', 0)
+            ->whereNotIn('actor_id', $this->hiddenByBlockUserIds())
             ->count();
 
         return $this->successresponse(200, 'count', $count);

@@ -58,6 +58,7 @@ class PostController extends commonController
         
         $posts = $this->postModel::leftJoin('family_person', 'posts.familyPersonId', '=', 'family_person.id')
         ->where('posts.is_deleted', 0)
+        ->whereNotIn('posts.created_by', $this->hiddenByBlockUserIds())
         ->select(
             'posts.*',
             'family_person.full_name as family_person_name'
@@ -95,6 +96,7 @@ class PostController extends commonController
         $comments = $this->postCommentModel::leftJoin('family_person', 'post_comment.family_person_id', '=', 'family_person.id')
             ->whereIn('post_comment.post_id', $postIds)
             ->where('post_comment.is_deleted', 0)
+            ->whereNotIn('post_comment.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'post_comment.*',
                 'family_person.full_name as family_person_name'
@@ -106,6 +108,7 @@ class PostController extends commonController
         $likes = $this->postLikeModel::leftJoin('family_person', 'post_like.family_person_id', '=', 'family_person.id')
             ->whereIn('post_like.post_id', $postIds)
             ->where('post_like.is_deleted', 0)
+            ->whereNotIn('post_like.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'post_like.*',
                 'family_person.full_name as family_person_name'
@@ -253,6 +256,7 @@ class PostController extends commonController
         $post = $this->postModel::leftJoin('family_person', 'posts.familyPersonId', '=', 'family_person.id')
             ->where('posts.id', $id)
             ->where('posts.is_deleted', 0)
+            ->whereNotIn('posts.created_by', $this->hiddenByBlockUserIds())
             ->select(
                 'posts.*',
                 'family_person.full_name as family_person_name'
@@ -267,6 +271,7 @@ class PostController extends commonController
         $comments = $this->postCommentModel::leftJoin('family_person', 'post_comment.family_person_id', '=', 'family_person.id')
             ->where('post_comment.post_id', $id)
             ->where('post_comment.is_deleted', 0)
+            ->whereNotIn('post_comment.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'post_comment.*',
                 'family_person.full_name as family_person_name'
@@ -286,6 +291,7 @@ class PostController extends commonController
         $likes = $this->postLikeModel::leftJoin('family_person', 'post_like.family_person_id', '=', 'family_person.id')
             ->where('post_like.post_id', $id)
             ->where('post_like.is_deleted', 0)
+            ->whereNotIn('post_like.user_id', $this->hiddenByBlockUserIds())
             ->select(
                 'post_like.*',
                 'family_person.full_name as family_person_name'
