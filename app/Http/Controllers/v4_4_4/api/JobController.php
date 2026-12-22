@@ -434,9 +434,7 @@ class JobController extends commonController
     
     public function jobComment(Request $request)
     {
-        if ($this->rp['societymodule']['jobcomment']['add'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can comment
 
         $validator = Validator::make($request->all(), [
             'job_id' => 'required|integer',
@@ -473,25 +471,22 @@ class JobController extends commonController
     
     public function editJobComment($id)
     {
-        if ($this->rp['societymodule']['jobcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $jobComment = $this->jobCommentModel::find($id);
-        
+
         if(!$jobComment){
             return $this->errorresponse(404, 'message', 'No such job comment found!');
         }
-        
+
+        // owner, admin or moderator may edit
+        if (!$this->canDeleteContent($jobComment->created_by, 'job')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
+        }
+
         return $this->successresponse(200, 'data', $jobComment);
     }
     
     public function updateJobComment(Request $request, $id)
     {
-        if ($this->rp['societymodule']['jobcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $validator = Validator::make($request->all(), [
             'comment' => 'required|string',
         ]);
@@ -501,9 +496,14 @@ class JobController extends commonController
         }
 
         $jobComment = $this->jobCommentModel::find($id);
-        
+
         if(!$jobComment){
             return $this->errorresponse(404, 'message', 'No such job comment found!');
+        }
+
+        // owner, admin or moderator may edit
+        if (!$this->canDeleteContent($jobComment->created_by, 'job')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
 
         $jobComment->update([
@@ -541,9 +541,7 @@ class JobController extends commonController
     
     public function joblike(Request $request)
     {
-        if ($this->rp['societymodule']['joblike']['add'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can like/unlike
        $exist  = $this->jobLikeModel::where('job_id', $request->job_id)->where('user_id', $this->userId)->where('family_person_id', $request->family_person_id)->first();
        if($exist){
             if($exist->is_deleted == 1){
@@ -587,10 +585,7 @@ class JobController extends commonController
     }
     public function jobComments($id)
     {
-        if ($this->rp['societymodule']['jobcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
+        // any logged-in member can view comments
         $jobComment = $this->jobCommentModel::where('job_id', $id)->get();
         
         if(!$jobComment){

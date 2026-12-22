@@ -549,9 +549,7 @@ class EventController extends commonController
     
     public function eventComment(Request $request)
     {
-        if ($this->rp['societymodule']['eventcomment']['add'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can comment
 
         $validator = Validator::make($request->all(), [
             'event_id' => 'required|integer',
@@ -588,25 +586,22 @@ class EventController extends commonController
     
     public function editEventComment($id)
     {
-        if ($this->rp['societymodule']['eventcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $eventComment = $this->eventCommentModel::find($id);
-        
+
         if(!$eventComment){
             return $this->errorresponse(404, 'message', 'No such event comment found!');
         }
-        
+
+        // owner, admin or moderator may edit
+        if (!$this->canDeleteContent($eventComment->created_by, 'event')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
+        }
+
         return $this->successresponse(200, 'data', $eventComment);
     }
     
     public function updateEventComment(Request $request, $id)
     {
-        if ($this->rp['societymodule']['eventcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $validator = Validator::make($request->all(), [
             'comment' => 'required|string',
         ]);
@@ -616,9 +611,14 @@ class EventController extends commonController
         }
 
         $eventComment = $this->eventCommentModel::find($id);
-        
+
         if(!$eventComment){
             return $this->errorresponse(404, 'message', 'No such event comment found!');
+        }
+
+        // owner, admin or moderator may edit
+        if (!$this->canDeleteContent($eventComment->created_by, 'event')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
 
         $eventComment->update([
@@ -656,10 +656,7 @@ class EventController extends commonController
     
     public function eventComments($id)
     {
-        if ($this->rp['societymodule']['eventcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
+        // any logged-in member can view comments
         $eventComment = $this->eventCommentModel::where('event_id', $id)->get();
         
         if(!$eventComment){
@@ -671,9 +668,7 @@ class EventController extends commonController
     
     public function eventlike(Request $request)
     {
-        if ($this->rp['societymodule']['eventlike']['add'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can like/unlike
        $exist  = $this->eventLikeModel::where('event_id', $request->event_id)->where('user_id', $this->userId)->where('family_person_id', $request->family_person_id)->first();
        if($exist){
             if($exist->is_deleted == 1){

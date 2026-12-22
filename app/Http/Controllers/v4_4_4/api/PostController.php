@@ -486,9 +486,7 @@ class PostController extends commonController
     }
     public function postComment(Request $request)
     {
-        if ($this->rp['societymodule']['postcomment']['add'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can comment
 
         $validator = Validator::make($request->all(), [
             'post_id' => 'required|integer',
@@ -525,10 +523,6 @@ class PostController extends commonController
 
     public function updatePostComment(Request $request, $id)
     {
-        if ($this->rp['societymodule']['postcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $validator = Validator::make($request->all(), [
             'comment' => 'required|string',
         ]);
@@ -538,9 +532,14 @@ class PostController extends commonController
         }
 
         $postComment = $this->postCommentModel::find($id);
-        
+
         if(!$postComment){
             return $this->errorresponse(404, 'message', 'No such post comment found!');
+        }
+
+        // owner, admin or moderator may edit
+        if (!$this->canDeleteContent($postComment->created_by, 'post')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
 
         $postComment->update([
@@ -557,16 +556,17 @@ class PostController extends commonController
     
     public function editPostComment($id)
     {
-        if ($this->rp['societymodule']['postcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
         $postComment = $this->postCommentModel::find($id);
-        
+
         if(!$postComment){
             return $this->errorresponse(404, 'message', 'No such post comment found!');
         }
-        
+
+        // owner, admin or moderator may edit
+        if (!$this->canDeleteContent($postComment->created_by, 'post')) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
+        }
+
         return $this->successresponse(200, 'data', $postComment);
     }
     
@@ -592,9 +592,7 @@ class PostController extends commonController
     }
     public function postlike(Request $request)
     {
-        if ($this->rp['societymodule']['postlike']['add'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can like/unlike
        $exist  = $this->postLikeModel::where('post_id', $request->post_id)->where('user_id', $this->userId)->where('family_person_id', $request->family_person_id)->first();
        if($exist){
             if($exist->is_deleted == 1){
@@ -638,10 +636,7 @@ class PostController extends commonController
     }
     public function postComments($id)
     {
-        if ($this->rp['societymodule']['postcomment']['edit'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
+        // any logged-in member can view comments
         $postComment = $this->postCommentModel::where('post_id', $id)->get();
         
         if(!$postComment){
