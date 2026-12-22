@@ -73,11 +73,12 @@ class NotificationService
      */
     public function notifyAdminsAndModerators(string $type, string $title, string $body, string $itemType, $itemId)
     {
+        // role 1 = Super Admin, 2 = Admin — plus live-flagged moderators
         $recipientIds = DB::connection()->table('users')
             ->where('company_id', $this->companyId)
             ->where('is_deleted', 0)
             ->where(function ($q) {
-                $q->where('role', 1)->orWhere('can_moderate', 1);
+                $q->whereIn('role', [1, 2])->orWhere('can_moderate', 1);
             })
             ->pluck('id')
             ->all();
@@ -144,7 +145,7 @@ class NotificationService
             ->where('company_id', $this->companyId)
             ->where('is_deleted', 0)
             ->where(function ($q) use ($familyPersonIds) {
-                $q->where('role', 1);
+                $q->whereIn('role', [1, 2]);
                 if ($familyPersonIds->isNotEmpty()) {
                     $q->orWhereIn('family_person_id', $familyPersonIds);
                 }

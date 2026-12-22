@@ -52,8 +52,8 @@ class BlockController extends commonController
             return $this->successresponse(404, 'message', 'User not found');
         }
 
-        // admins (role 1 or super user) cannot be blocked
-        if ($target->role == 1 || $targetId == 1) {
+        // admins (role 1 = Super Admin, 2 = Admin) cannot be blocked
+        if (in_array((int) $target->role, [1, 2], true) || $targetId == 1) {
             return $this->successresponse(403, 'message', 'Admins cannot be blocked', null, null, 403);
         }
 

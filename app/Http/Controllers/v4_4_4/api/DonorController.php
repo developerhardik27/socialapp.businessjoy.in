@@ -25,6 +25,9 @@ class DonorController extends commonController
         $this->userId = $request->user_id;
 
         $this->dbname($this->companyId);
+        // master company (company_id=1) resolves dynamic_connection to the
+        // master DB which has no tenant tables - answer cleanly, not 1146
+        $this->requireTenantTable('donor', 'Donation');
         $user_rp = DB::connection('dynamic_connection')->table('user_permissions')->where('user_id', $this->userId)->value('rp');
 
         // members without a permission row get a zeroed donation module:

@@ -28,6 +28,7 @@ class PolicieController extends commonController
         $this->userId = $request->user_id;
 
         $this->dbname($this->companyId);
+        $this->requireTenantTable('policies', 'Policy');
         $user_rp = DB::connection('dynamic_connection')->table('user_permissions')->where('user_id', $this->userId)->value('rp');
 
         if (empty($user_rp)) {

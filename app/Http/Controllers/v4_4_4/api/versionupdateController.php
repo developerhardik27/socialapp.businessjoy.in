@@ -1639,14 +1639,22 @@ class versionupdateController extends commonController
                                         if(!isset($jsonrp['societymodule']['businessubcategory'])) {
                                             $jsonrp['societymodule']['businessubcategory'] = ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];
                                         }
-                                        if(!isset($jsonrp['societymodule']['postlike'])) {
-                                            $jsonrp['societymodule']['postlike'] = ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];
-                                        }
-                                        if(!isset($jsonrp['societymodule']['joblike'])) {
-                                            $jsonrp['societymodule']['joblike'] = ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];
-                                        }
-                                        if(!isset($jsonrp['societymodule']['eventlike'])) {
-                                            $jsonrp['societymodule']['eventlike'] = ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];
+                                        // comment/like/share keys mirror their parent module's
+                                        // permissions so members keep access after the update
+                                        $socialSubMap = [
+                                            'post'  => ['postcomment', 'postlike', 'postshare'],
+                                            'job'   => ['jobcomment', 'joblike', 'jobshare'],
+                                            'event' => ['eventcomment', 'eventlike', 'eventshare'],
+                                        ];
+                                        foreach ($socialSubMap as $socialParent => $socialSubs) {
+                                            $parentPerms = $jsonrp['societymodule'][$socialParent] ?? null;
+                                            foreach ($socialSubs as $socialSub) {
+                                                if (!isset($jsonrp['societymodule'][$socialSub])) {
+                                                    $jsonrp['societymodule'][$socialSub] = is_array($parentPerms)
+                                                        ? $parentPerms
+                                                        : ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];
+                                                }
+                                            }
                                         }
                                         if(!isset($jsonrp['societymodule']['memberidsettings'])) {
                                             $jsonrp['societymodule']['memberidsettings'] = ["show" => 0, "add" => 0, "view" => 0, "edit" => 0, "delete" => 0, "alldata" => 0];

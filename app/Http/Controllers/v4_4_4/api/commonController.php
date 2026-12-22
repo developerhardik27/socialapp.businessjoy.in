@@ -48,6 +48,28 @@ class commonController extends Controller
         die();
     }
 
+    /**
+     * Tenant-only feature guard: when the resolved company DB has no such
+     * table (e.g. requests sent with the master company's company_id),
+     * answer cleanly instead of crashing on a missing table.
+     */
+    protected function requireTenantTable(string $table, string $feature): void
+    {
+        try {
+            $ready = Schema::connection('dynamic_connection')->hasTable($table);
+        } catch (\Throwable $e) {
+            $ready = false;
+        }
+        if (!$ready) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'status' => 404,
+                'message' => $feature . ' feature not available for this company',
+            ]);
+            die();
+        }
+    }
+
     public function getmodel($model)
     {
         if (session_status() !== PHP_SESSION_ACTIVE)
@@ -156,21 +178,22 @@ class commonController extends Controller
     }
 
     /**
-     * Any user with an alldata permission on any module, or super admin.
+     * App admin check: users.role 1 = Super Admin, 2 = Admin; members are
+     * role 3. Read live from the master users table on every call.
+     * (societymodule alldata is a see-all-data flag members also have -
+     * it must NOT be used as an admin marker.)
      */
     protected function isAppAdmin(): bool
     {
         if ($this->userId == 1) {
             return true;
         }
-        foreach ((array) $this->rp as $module) {
-            foreach ((array) $module as $submodule) {
-                if (($submodule['alldata'] ?? 0) == 1) {
-                    return true;
-                }
-            }
+        try {
+            $role = DB::table('users')->where('id', $this->userId)->value('role');
+            return in_array((int) $role, [1, 2], true);
+        } catch (\Throwable $e) {
+            return false;
         }
-        return false;
     }
 
     /**
@@ -223,9 +246,9 @@ class commonController extends Controller
     protected function canDeleteContent($createdBy, string $module): bool
     {
         $isOwner = $createdBy == $this->userId;
-        $isAdmin = ($this->rp['societymodule'][$module]['alldata'] ?? 0) == 1 || $this->userId == 1;
-
-        return $isOwner || $isAdmin || $this->canModerate();
+        // owner, or live role-based admin (societymodule alldata is NOT an
+        // admin marker - members have it too), or live-flagged moderator
+        return $isOwner || $this->isAppAdmin() || $this->canModerate();
     }
 
     protected function executeTransaction(callable $callback)
