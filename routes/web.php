@@ -526,6 +526,10 @@ Route::group(['middleware' => ['CheckSession']], function () {
                 // personal notification settings - any logged-in user manages their own
                 Route::get('/society/NotificationSettings', 'notificationsettings')->name('admin.societynotificationsettings');
 
+                // content reports (admins/moderators enforced by the API) + own blocked list
+                Route::get('/society/Reports', 'reports')->name('admin.societyreports');
+                Route::get('/society/BlockedUsers', 'blockedusers')->name('admin.societyblockedusers');
+
                 // biodata route
                 Route::get('/society/Biodata', 'biodata')->name('admin.societybiodata')->middleware('checkPermission:societymodule,familymembers,show');
                 Route::get('/society/AddNewBiodata', 'biodatacreate')->name('admin.addsocietybiodata')->middleware('checkPermission:societymodule,familymembers,add');

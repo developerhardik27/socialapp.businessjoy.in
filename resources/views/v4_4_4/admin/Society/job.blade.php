@@ -95,7 +95,6 @@
                         <span id="likeCount" class="text-muted"></span>
                     </div>
                     <div id="commentsList"></div>
-                    @if (session('user_permissions.societymodule.jobcomment.add') == '1')
                         <hr>
                         <form id="commentaddform">
                             <div class="form-group mb-2">
@@ -111,10 +110,40 @@
                             </div>
                             <button type="submit" class="btn btn-sm btn-primary">Add Comment</button>
                         </form>
-                    @endif
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Modal -->
+    <div class="modal fade" id="reportModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><b>Report <span id="reportTypeLabel"></span></b></h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <form id="reportform">
+                        <input type="hidden" id="report_type">
+                        <input type="hidden" id="report_item_id">
+                        <input type="hidden" id="report_parent_type">
+                        <div class="form-group">
+                            <label for="report_reason">Reason:</label>
+                            <input type="text" id="report_reason" class="form-control"
+                                placeholder="e.g. spam, abuse, inappropriate" required>
+                        </div>
+                        <div class="form-group mb-2">
+                            <label for="report_details">Details (optional):</label>
+                            <textarea id="report_details" class="form-control" rows="3"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary">Submit Report</button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -297,6 +326,22 @@
                                         </span>
                                     `;
                                 @endif
+                                actionBtns += `
+                                    <span data-toggle="tooltip" data-placement="bottom" data-original-title="Report">
+                                        <button type="button" data-type="job" data-itemid="${row.id}" class="report-btn btn btn-warning btn-rounded btn-sm my-0">
+                                            <i class="ri-flag-line"></i>
+                                        </button>
+                                    </span>
+                                `;
+                                if (row.created_by && row.created_by != {{ session('user_id') ?? 0 }}) {
+                                    actionBtns += `
+                                        <span data-toggle="tooltip" data-placement="bottom" data-original-title="Block User">
+                                            <button type="button" data-userid="${row.created_by}" class="block-user-btn btn btn-dark btn-rounded btn-sm my-0">
+                                                <i class="ri-user-unfollow-line"></i>
+                                            </button>
+                                        </span>
+                                    `;
+                                }
 
                                 return actionBtns || '-';
                             }
@@ -482,17 +527,27 @@
                 if (!comments.length) {
                     $('#commentsList').html('<p class="text-muted">No comments yet.</p>');
                 }
+                var sessionUserId = {{ session('user_id') ?? 0 }};
+                var canDeleteAnyComment = {{ (session('user_permissions.societymodule.jobcomment.delete') == '1' || in_array(session('admin_role'), [1, 2])) ? 'true' : 'false' }};
                 $.each(comments, function(key, comment) {
                     var actionBtns = '';
-                    @if (session('user_permissions.societymodule.jobcomment.delete') == '1')
+                    if (comment.id) {
                         actionBtns +=
-                            `<button type="button" data-commentid="${comment.comment_id}" class="del-comment-btn btn btn-danger btn-rounded btn-sm float-right"><i class="ri-delete-bin-fill"></i></button>`;
-                    @endif
+                            `<button type="button" data-type="comment" data-parenttype="job" data-itemid="${comment.id}" class="report-btn btn btn-warning btn-rounded btn-sm float-right ml-1"><i class="ri-flag-line"></i></button>`;
+                    }
+                    if (comment.user_id && comment.user_id != sessionUserId) {
+                        actionBtns +=
+                            `<button type="button" data-userid="${comment.user_id}" class="block-user-btn btn btn-dark btn-rounded btn-sm float-right ml-1"><i class="ri-user-unfollow-line"></i></button>`;
+                    }
+                    if (comment.id && (canDeleteAnyComment || comment.created_by == sessionUserId)) {
+                        actionBtns +=
+                            `<button type="button" data-commentid="${comment.id}" class="del-comment-btn btn btn-danger btn-rounded btn-sm float-right"><i class="ri-delete-bin-fill"></i></button>`;
+                    }
                     $('#commentsList').append(
                         `<div class="comment-item">
                             <b>${comment.family_person_name || 'Admin'}</b>
                             ${actionBtns}
-                            <div>${comment.job_comment || ''}</div>
+                            <div>${comment.comment || ''}</div>
                         </div>`);
                 });
             }
@@ -563,8 +618,9 @@
                         if (job) {
                             job.comments = job.comments || [];
                             job.comments.push({
-                                job_comment: commentText,
-                                comment_id: '',
+                                comment: commentText,
+                                id: '',
+                                created_by: {{ session('user_id') ?? 0 }},
                                 family_person_name: $('#comment_person option:selected')
                                     .text().replace(/\s*\(\d+\)\s*$/, '') || 'Admin'
                             });
@@ -583,6 +639,87 @@
                     loaderhide();
                     handleAjaxError(xhr);
                 });
+            });
+
+            // report content
+            $(document).on("click", ".report-btn", function() {
+                $('#report_type').val($(this).data('type'));
+                $('#report_item_id').val($(this).data('itemid'));
+                $('#report_parent_type').val($(this).data('parenttype') || '');
+                $('#reportTypeLabel').text($(this).data('type'));
+                $('#report_reason').val('');
+                $('#report_details').val('');
+                $('#reportModal').modal('show');
+            });
+
+            $('#reportform').submit(function(event) {
+                event.preventDefault();
+                loadershow();
+                ajaxRequest('POST', "{{ route('report.store') }}", {
+                    token: "{{ session()->get('api_token') }}",
+                    company_id: "{{ session()->get('company_id') }}",
+                    user_id: "{{ session()->get('user_id') }}",
+                    type: $('#report_type').val(),
+                    item_id: $('#report_item_id').val(),
+                    parent_type: $('#report_parent_type').val(),
+                    reason: $('#report_reason').val(),
+                    details: $('#report_details').val()
+                }).done(function(response) {
+                    loaderhide();
+                    if (response.status == 200) {
+                        $('#reportModal').modal('hide');
+                        Toast.fire({
+                            icon: "success",
+                            title: response.message || 'Report submitted'
+                        });
+                    } else {
+                        Toast.fire({
+                            icon: "error",
+                            title: response.message || 'something went wrong!'
+                        });
+                    }
+                }).fail(function(xhr) {
+                    loaderhide();
+                    handleAjaxError(xhr);
+                });
+            });
+
+            // block user
+            $(document).on("click", ".block-user-btn", function() {
+                var targetUserId = $(this).data('userid');
+                let blockUrl = "{{ route('block.store', '__uid__') }}".replace('__uid__', targetUserId);
+                showConfirmationDialog(
+                    'Are you sure?',
+                    'to block this user? Their posts, jobs, events, comments and notifications will be hidden from you.',
+                    'Yes, block',
+                    'No, cancel',
+                    'question',
+                    () => {
+                        loadershow();
+                        ajaxRequest('POST', blockUrl, {
+                            token: "{{ session()->get('api_token') }}",
+                            company_id: "{{ session()->get('company_id') }}",
+                            user_id: "{{ session()->get('user_id') }}",
+                        }).done(function(response) {
+                            loaderhide();
+                            if (response.status == 200) {
+                                Toast.fire({
+                                    icon: "success",
+                                    title: response.message || 'User blocked'
+                                });
+                                loaddata();
+                            } else {
+                                Toast.fire({
+                                    icon: "error",
+                                    title: response.message || 'something went wrong!'
+                                });
+                            }
+                        }).fail(function(xhr) {
+                            loaderhide();
+                            handleAjaxError(xhr);
+                        });
+                    }
+                );
             });
 
             // delete comment
@@ -612,7 +749,7 @@
                                 if (job) {
                                     job.comments = (job.comments || []).filter(
                                         function(c) {
-                                            return c.comment_id != commentId;
+                                            return c.id != commentId;
                                         });
                                     job.total_comments = Math.max(0, (job
                                         .total_comments || 1) - 1);

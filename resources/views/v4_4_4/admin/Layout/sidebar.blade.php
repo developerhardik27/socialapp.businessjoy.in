@@ -862,6 +862,20 @@
                                     <span>Notification Settings</span>
                                 </a>
                             </li>
+                            @if (in_array(session('admin_role'), [1, 2]))
+                                <li class="{{ request()->routeIs('admin.societyreports') ? 'active' : '' }}">
+                                    <a href="{{ route('admin.societyreports') }}" class="iq-waves-effect">
+                                        <i class="ri-flag-line"></i>
+                                        <span>Reports</span>
+                                    </a>
+                                </li>
+                            @endif
+                            <li class="{{ request()->routeIs('admin.societyblockedusers') ? 'active' : '' }}">
+                                <a href="{{ route('admin.societyblockedusers') }}" class="iq-waves-effect">
+                                    <i class="ri-user-unfollow-line"></i>
+                                    <span>Blocked Users</span>
+                                </a>
+                            </li>
                             @if (session('user_permissions.societymodule.memberidsettings.show') == '1')
                                 <li class="{{ request()->routeIs('admin.societymemberidsettings') ? 'active' : '' }}">
                                     <a href="{{ route('admin.societymemberidsettings') }}" class="iq-waves-effect">

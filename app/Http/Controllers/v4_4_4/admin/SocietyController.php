@@ -207,6 +207,17 @@ class SocietyController extends Controller
         return view($this->version . '.admin.Society.donorupdateform', ['company_id' => Session::get('company_id'), 'edit_id' => $id]);
     }
 
+    // ---------------- Reports & Blocked Users ----------------
+    public function reports()
+    {
+        return view($this->version . '.admin.Society.reports');
+    }
+
+    public function blockedusers()
+    {
+        return view($this->version . '.admin.Society.blockedusers');
+    }
+
     // ---------------- Post ----------------
     public function post()
     {
