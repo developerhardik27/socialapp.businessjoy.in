@@ -326,3 +326,145 @@ GET /api/app-config   →   { "status": 200, "config": {
 
 Fetch at startup; values are server-configurable (`config/mobile.php` /
 `MAP_TILE_URL`, `ADDRESS_LOOKUP_URL` env keys) without an app update.
+
+---
+
+# API change list 1 (22 Dec 2026)
+
+## 1. Single family-person update
+
+```
+PUT /api/updatefamilyperson/{family_person_id}
+```
+
+| Caller | Can edit | Notes |
+|--------|----------|-------|
+| admin (role 1/2) | anyone, all fields | only admins may send `member_id`, `lifetime_member_no`, `receipt_number` |
+| family head (`main_family_member=1`) | all members of own family | on their OWN record these are locked: `member_id`, `first_name`, `last_name`, `surname`, `relationship_id`, `shakh_id`, `gender`, `dob`, `age` |
+| normal member | anyone in own family **except the head** | |
+
+`updatefamily` stays admin-only. All fields optional — send only what changes.
+New optional field: `blood_type` (`A+ A- B+ B- AB+ AB- O+ O-`).
+
+```json
+{ "status": 200, "data": {
+  "id": 42, "family_id": 7, "first_name": "Hardik", "last_name": "M",
+  "surname": "Patel", "full_name": "Hardik M Patel", "main_family_member": 0,
+  "relationship_id": 3, "member_id": "SNM_12", "shakh_id": 1, "shakh": "Shakh 1",
+  "gender": "male", "dob": "1995-06-01", "age": 31, "blood_type": "B+",
+  "work_type": "farmer", "email": "h@x.com", "mobile": "98...",
+  "img": "1/user_9/photo.jpg", "image_url": "http://.../uploads/1/user_9/photo.jpg" } }
+```
+
+## 2. Karobari meeting permissions
+
+- **View** (`karobarimeeting`, `karobarimeeting/{id}`, `karobarimeeting/attendance`, `attendanceindex`, `showattendance/{id}`, `loadkarobarimember`, `loadmettings`): karobari members, `can_moderate` users, admins.
+- **Write** (add/edit/delete meeting, `addattendance`, `updateAttendance`, `editAttendance`, `deleteAttendance`): `can_moderate` + admins **only** — karobari members can no longer write.
+- Checks read `kraobari_member` and `users.can_moderate` live each request.
+
+## 3. Meeting notifications
+
+New-meeting, meeting-updated, 24 h and 4 h reminders now go **only to karobari members** (users whose `family_person_id` is in `kraobari_member`). Admins/other users are not notified unless they are karobari members. Per-user notification settings still apply.
+
+## 4. `blood_type` (new optional field)
+
+Allowed: `A+ A- B+ B- AB+ AB- O+ O-`. Accepted by `addfamily`, `updatefamily`,
+`updatemember`, `updatefamilyperson`. Returned in `persons`, `member`,
+`family/{id}`, `family/edit/{id}` — same object, new key. Example person row:
+
+```json
+{ "id": 42, "first_name": "Hardik", ..., "blood_type": "B+" }
+```
+
+## 5. `receipt_number` in `persons` + `member`
+
+`GET /api/persons` now attaches `receipt_number` and `lifetime_member_no` from
+`members` for each person (null when the person has no member row):
+
+```json
+{ "status": 200, "data": [ { "id": 42, "full_name": "Hardik M Patel",
+  "receipt_number": "RC-102", "lifetime_member_no": "LM-7", ... } ] }
+```
+
+`GET /api/member` already returns `receipt_number` via `members.*` — unchanged.
+
+## 6. `work_type=farmer`
+
+All endpoints validating work_type now accept `farmer` in addition to
+`job business homemaker retired student none`.
+
+## 7. Application types master (`id`, `name`, `max_amount`)
+
+| Route | Access |
+|-------|--------|
+| `GET /api/type?page=application` | everyone — each row has `id`, `name`, `max_amount` (null = no limit) |
+| `POST /api/applicationtype/add` `{name, max_amount?}` | admin |
+| `PUT /api/applicationtype/update/{id}` `{name?, max_amount?}` | admin (send `max_amount:""` to clear the limit) |
+| `PUT /api/applicationtype/delete/{id}` | admin (soft delete) |
+
+```json
+{ "status": 200, "types": [ { "id": 4, "name": "medical", "max_amount": "50000.00" },
+                            { "id": 5, "name": "education", "max_amount": null } ] }
+```
+
+`addapplication` / `updateapplication` reject amounts above the limit:
+
+```json
+{ "status": 422, "message": "Amount exceeds the maximum limit of 50000.00 for medical applications." }
+```
+
+## 8. Donation type `category`
+
+`regular` | `jamanvar`. Existing rows migrated to `regular`. Returned by
+`GET /api/donationTypes` and `GET /api/donestiontype`; accepted by
+`adddonestiontype` / `updatedonestiontype/{id}` (optional, defaults `regular`).
+
+```json
+{ "status": 200, "data": [ { "id": 1, "name": "Jamanvar", "category": "jamanvar" } ] }
+```
+
+## 9. Biodata
+
+`GET /api/biodata` returns all biodata to every logged-in member (no own-only filter).
+
+## 10. Shakh rename
+
+`PUT /api/shakh/{id}` `{name}` — **renames** the shakh, updates
+`family_person.shakh` for all linked members (admin only, duplicate-name check).
+`PUT /api/shakh/delete/{id}` — soft delete, clears `shakh_id` on members.
+
+```json
+{ "status": 200, "data": { "id": 1, "name": "New Shakh Name", "is_deleted": 0 } }
+```
+
+---
+
+## Note for the mobile team (22 Dec 2026)
+
+- **New endpoint** `PUT /api/updatefamilyperson/{family_person_id}` — updates one
+  person only, returns the updated person. Member → anyone in own family except
+  the head. Head → all members of own family, but on their OWN record
+  `member_id`, `first_name`, `last_name`, `surname`, `relationship_id`,
+  `shakh_id`, `gender`, `dob`, `age` are locked. `member_id`,
+  `lifetime_member_no`, `receipt_number` → admin only. Send only changed fields.
+- **Karobari meetings (IMPORTANT)** — normal members now get
+  `You are Unauthorized` on all meeting/attendance endpoints; hide the meetings
+  section for them. View = karobari members, moderators, admins. Write =
+  moderators and admins only (karobari members can no longer write).
+- **Meeting notifications** go to karobari members only — no app change needed.
+- **`blood_type`** — optional, `A+ A- B+ B- AB+ AB- O+ O-`. Accepted in
+  `addfamily`, `updatefamily`, `updatemember`, `updatefamilyperson`; returned in
+  `persons`, `member`, `family/{id}`, `family/edit/{id}`.
+- **`receipt_number`** — now returned in `GET persons` (null when no member row)
+  and already present in `GET member`. Use it for member search.
+- **`work_type=farmer`** — new accepted value.
+- **Application types have `max_amount`** — `GET /api/type?page=application`
+  returns `id`, `name`, `max_amount` (null = no limit). Validate `amount`
+  against it in the app; the server rejects over-limit submissions with
+  `422 "Amount exceeds the maximum limit of X for Y applications."`
+- **Donation types have `category`** — `regular` | `jamanvar` (existing types
+  are `regular`). Returned in `donationTypes` and `donestiontype`.
+- **Biodata** — `GET biodata` returns all biodata to every member.
+- **Shakh rename** — `PUT /api/shakh/{id}` `{name}` renames and keeps members
+  linked. Delete is a separate route: `PUT /api/shakh/delete/{id}`. If
+  `PUT shakh/{id}` was deleting for you, that was the old build — deploy first.

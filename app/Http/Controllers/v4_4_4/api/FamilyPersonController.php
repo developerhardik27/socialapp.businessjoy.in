@@ -340,7 +340,7 @@ class FamilyPersonController extends commonController
             'shakh', 'shakh_id',
             'work_type', 'retired_title', 'retired_description',
             'study_level', 'study_institute', 'study_course', 'study_year',
-            'education',
+            'education', 'blood_type',
         ];
     }
 
@@ -424,7 +424,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.address_pincode'       => 'nullable|integer',
             'famliypersons.*.company_pincode'       => 'nullable|integer',
             'famliypersons.*.shakh_id'              => 'nullable|integer',
-            'famliypersons.*.work_type'             => 'nullable|in:job,business,homemaker,retired,student,none',
+            'famliypersons.*.work_type'             => 'nullable|in:job,business,homemaker,retired,student,farmer,none',
             'famliypersons.*.retired_title'         => 'nullable|string|max:255',
             'famliypersons.*.retired_description'   => 'nullable|string',
             'famliypersons.*.study_level'           => 'nullable|in:school,college',
@@ -432,6 +432,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.study_course'          => 'nullable|string|max:255',
             'famliypersons.*.study_year'            => 'nullable|string|max:255',
             'famliypersons.*.education'             => 'nullable|string|max:255',
+            'famliypersons.*.blood_type'            => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
             'famliypersons.*.img'                   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'famliypersons.required'                        => 'Family persons are required',
@@ -532,7 +533,7 @@ class FamilyPersonController extends commonController
                 'business_intro', 'services', 'seo_keywords', 'shakh',
                 'work_type', 'retired_title', 'retired_description',
                 'study_level', 'study_institute', 'study_course', 'study_year',
-                'education',
+                'education', 'blood_type',
             ];
             $intFields = [
                 'dob', 'age',
@@ -1092,7 +1093,7 @@ class FamilyPersonController extends commonController
     // }
     public function familyUpdate(Request $request)
     {
-        if ($this->rp['societymodule']['familymembers']['edit'] != 1) {
+        if (!$this->isAppAdmin()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
 
@@ -1110,7 +1111,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.address_pincode'       => 'nullable|integer',
             'famliypersons.*.company_pincode'       => 'nullable|integer',
             'famliypersons.*.shakh_id'              => 'nullable|integer',
-            'famliypersons.*.work_type'             => 'nullable|in:job,business,homemaker,retired,student,none',
+            'famliypersons.*.work_type'             => 'nullable|in:job,business,homemaker,retired,student,farmer,none',
             'famliypersons.*.retired_title'         => 'nullable|string|max:255',
             'famliypersons.*.retired_description'   => 'nullable|string',
             'famliypersons.*.study_level'           => 'nullable|in:school,college',
@@ -1118,6 +1119,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.study_course'          => 'nullable|string|max:255',
             'famliypersons.*.study_year'            => 'nullable|string|max:255',
             'famliypersons.*.education'             => 'nullable|string|max:255',
+            'famliypersons.*.blood_type'            => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
             'famliypersons.*.img'                   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'family_id.required'                            => 'Family id is required',
@@ -1258,7 +1260,7 @@ class FamilyPersonController extends commonController
                 'business_intro', 'services', 'seo_keywords', 'shakh',
                 'work_type', 'retired_title', 'retired_description',
                 'study_level', 'study_institute', 'study_course', 'study_year',
-                'education',
+                'education', 'blood_type',
             ];
             $intFields = [
                 'dob', 'age',
@@ -1451,6 +1453,198 @@ class FamilyPersonController extends commonController
             return $this->successresponse(500, 'message', 'Something went wrong while updating family');
         }
     }
+
+    /**
+     * PUT updatefamilyperson/{family_person_id}
+     * Update a single family person. Rules:
+     *  - admin: can edit anyone, all fields
+     *  - family head (main_family_member=1): can edit all members of own
+     *    family; on their OWN record these fields are locked: member_id,
+     *    first_name, last_name, surname, relationship_id, shakh_id, gender,
+     *    dob, age
+     *  - normal member: can edit anyone in own family except the head
+     *  - member_id / lifetime_member_no / receipt_number: admin only
+     */
+    public function updateFamilyPerson(Request $request, $family_person_id)
+    {
+        $person = $this->familyPersonModel::where('id', $family_person_id)
+            ->where('is_deleted', 0)
+            ->first();
+
+        if (!$person) {
+            return $this->successresponse(404, 'message', 'Family person not found');
+        }
+
+        $isAdmin = $this->isAppAdmin();
+
+        // Requester's own family person (needed for member/head checks)
+        $myFpId = User::where('id', $this->userId)->value('family_person_id');
+        $myPerson = $myFpId ? $this->familyPersonModel::find($myFpId) : null;
+
+        $isHeadEditor = false;
+        if (!$isAdmin) {
+            if (!$myPerson || (int) $myPerson->family_id !== (int) $person->family_id) {
+                return $this->successresponse(500, 'message', 'You are Unauthorized');
+            }
+
+            $isHeadEditor = (int) $myPerson->main_family_member === 1;
+            $targetIsHead = (int) $person->main_family_member === 1;
+
+            // normal member cannot edit the family head
+            if (!$isHeadEditor && $targetIsHead) {
+                return $this->successresponse(500, 'message', 'You are Unauthorized');
+            }
+        }
+
+        $validator = Validator::make($request->all(), [
+            'first_name'          => 'nullable|string|max:255',
+            'last_name'           => 'nullable|string|max:255',
+            'surname'             => 'nullable|string|max:255',
+            'email'               => 'nullable|email',
+            'relationship_id'     => 'nullable|integer',
+            'dob'                 => 'nullable|date',
+            'age'                 => 'nullable|integer|min:0|max:150',
+            'address_pincode'     => 'nullable|integer',
+            'company_pincode'     => 'nullable|integer',
+            'shakh_id'            => 'nullable|integer',
+            'work_type'           => 'nullable|in:job,business,homemaker,retired,student,farmer,none',
+            'retired_title'       => 'nullable|string|max:255',
+            'retired_description' => 'nullable|string',
+            'study_level'         => 'nullable|in:school,college',
+            'study_institute'     => 'nullable|string|max:255',
+            'study_course'        => 'nullable|string|max:255',
+            'study_year'          => 'nullable|string|max:255',
+            'education'           => 'nullable|string|max:255',
+            'blood_type'          => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
+            'img'                 => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->successresponse(422, 'message', $validator->errors()->first());
+        }
+
+        // Fields the head can never change on their own record
+        $headLockedFields = [
+            'member_id', 'first_name', 'last_name', 'surname',
+            'relationship_id', 'shakh_id', 'gender', 'dob', 'age',
+        ];
+        $editingOwnHeadRecord = !$isAdmin && $isHeadEditor && (int) $myPerson->id === (int) $person->id;
+
+        $fields = [
+            'first_name', 'last_name', 'surname', 'email', 'mobile',
+            'address_house_no_building_name', 'address_landmark', 'address_area',
+            'marital_status', 'gender', 'job_role', 'company_name',
+            'company_house_no_building_name', 'company_landmark', 'company_area',
+            'business_intro', 'services', 'seo_keywords', 'shakh',
+            'work_type', 'retired_title', 'retired_description',
+            'study_level', 'study_institute', 'study_course', 'study_year',
+            'education', 'blood_type',
+            'dob', 'age', 'relationship_id',
+            'address_country_id', 'address_state_id', 'address_city_id', 'address_pincode',
+            'company_country_id', 'company_state_id', 'company_city_id', 'company_pincode',
+            'business_category', 'business_subcategory', 'shakh_id',
+        ];
+
+        $personData = ['updated_by' => $this->userId];
+        foreach ($fields as $field) {
+            if ($request->has($field)) {
+                if ($editingOwnHeadRecord && in_array($field, $headLockedFields)) {
+                    continue;
+                }
+                $personData[$field] = $this->blankToNull($request->$field);
+            }
+        }
+        $personData = $this->resolveShakhFields($request->all(), $personData);
+
+        // shakh_id is locked on the head's own record - keep the pair untouched
+        if ($editingOwnHeadRecord) {
+            unset($personData['shakh_id'], $personData['shakh']);
+        }
+
+        if ($request->hasAny(['first_name', 'last_name', 'surname']) && !$editingOwnHeadRecord) {
+            $personData['full_name'] = trim(
+                ($personData['first_name'] ?? $person->first_name ?? '') . ' ' .
+                ($personData['last_name'] ?? $person->last_name ?? '') . ' ' .
+                ($personData['surname'] ?? $person->surname ?? '')
+            );
+        }
+
+        // Admin-only fields
+        if ($isAdmin) {
+            $manualMemberId = trim((string) ($request->member_id ?? ''));
+            if ($manualMemberId !== '') {
+                if (strlen($manualMemberId) > 30) {
+                    return $this->successresponse(422, 'message', 'member_id must be 30 characters or less.');
+                }
+                if ($this->familyPersonModel::where('member_id', $manualMemberId)
+                        ->where('id', '!=', $person->id)->exists()) {
+                    return $this->successresponse(422, 'message', "{$manualMemberId} is already used.");
+                }
+                $personData['member_id'] = $manualMemberId;
+                $person->memberIdManual = true;
+            }
+
+            $memberRow = $this->memberModel::where('family_person_id', $person->id)->first();
+            if ($memberRow) {
+                $memberUpdate = ['updated_by' => $this->userId];
+                if ($request->has('lifetime_member_no')) {
+                    $lifetimeNo = $this->blankToNull($request->lifetime_member_no);
+                    if ($lifetimeNo !== null &&
+                        $this->memberModel::where('lifetime_member_no', $lifetimeNo)
+                            ->where('is_deleted', 0)
+                            ->where('id', '!=', $memberRow->id)->exists()) {
+                        return $this->successresponse(422, 'message', 'Lifetime member number already exists');
+                    }
+                    $memberUpdate['lifetime_member_no'] = $lifetimeNo;
+                }
+                if ($request->has('receipt_number')) {
+                    $receiptNo = $this->blankToNull($request->receipt_number);
+                    if ($receiptNo !== null &&
+                        $this->memberModel::where('receipt_number', $receiptNo)
+                            ->where('is_deleted', 0)
+                            ->where('id', '!=', $memberRow->id)->exists()) {
+                        return $this->successresponse(422, 'message', 'Receipt number already exists');
+                    }
+                    $memberUpdate['receipt_number'] = $receiptNo;
+                }
+                $memberRow->update($memberUpdate);
+            }
+        }
+
+        $person->update($personData);
+
+        // Keep linked user row in sync
+        $user = User::where('family_person_id', $person->id)->first();
+        if ($user) {
+            $user->update([
+                'firstname'  => $person->first_name,
+                'lastname'   => $person->last_name,
+                'email'      => $person->email,
+                'contact_no' => $person->mobile,
+                'country_id' => $person->address_country_id,
+                'state_id'   => $person->address_state_id,
+                'city_id'    => $person->address_city_id,
+                'pincode'    => $person->address_pincode,
+                'updated_by' => $this->userId,
+            ]);
+        }
+
+        // Keep family header name in sync when head name changes
+        $this->familyModel::where('id', $person->family_id)
+            ->where('mainFamilyPersonId', $person->id)
+            ->update([
+                'mainFamilyMemberFullName' => $person->full_name,
+                'updated_by'               => $this->userId,
+            ]);
+
+        $this->storeFamilyPersonImage($request->file('img'), $user);
+
+        $person = $this->familyPersonModel::with('shakhMaster')->find($person->id);
+        $this->attachUserImage($person, $user->img ?? null);
+
+        return $this->successresponse(200, 'data', $person);
+    }
+
     /**
      * Get the profile photo of a family person.
      * family_person.id -> users.family_person_id -> users.img

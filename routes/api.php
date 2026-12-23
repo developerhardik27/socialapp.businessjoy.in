@@ -895,6 +895,7 @@ Route::middleware(['checkToken'])->group(function () {
         Route::get('/familyPerson/{id}/photo', 'familyPersonPhoto')->name('family.person.photo');
         Route::get('/family/edit/{id}', 'familyEdit')->name('family.edit');
         Route::put('/updatefamily/{id}', 'familyUpdate')->name('family.update');
+        Route::put('/updatefamilyperson/{family_person_id}', 'updateFamilyPerson')->name('familyperson.update');
         Route::put('/deletefamily/{id}', 'familyDestroy')->name('family.destroy');
         Route::put('/deleteaccount', 'deleteaccount')->name('user.deleteaccount');
         Route::get('/memberidsettings', 'memberIdSettings')->name('memberidsettings.show');
@@ -1098,6 +1099,9 @@ Route::middleware(['checkToken'])->group(function () {
     Route::controller($typeorstatusController)->group(function () {
         Route::get('/type','typeindex')->name('type.index');
         Route::get('/status','statusindex')->name('status.index');
+        Route::post('/applicationtype/add','applicationTypeStore')->name('applicationtype.store');
+        Route::put('/applicationtype/update/{id}','applicationTypeUpdate')->name('applicationtype.update');
+        Route::put('/applicationtype/delete/{id}','applicationTypeDestroy')->name('applicationtype.destroy');
     });
 });
 

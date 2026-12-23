@@ -202,10 +202,24 @@ class LoginController extends Controller
      */
     private function completeLogin($user, Request $request, $via)
     {
-        // Generate unique API token
-        do {
-            $api_token = Str::random(60);
-        } while (User::where('api_token', $api_token)->exists());
+        // Accounts in API_MULTI_DEVICE_EMAILS (e.g. the app-review test account)
+        // keep one shared token so simultaneous logins on several phones all
+        // stay valid — normal accounts still get a fresh token per login
+        // (one device per account).
+        $multiDeviceEmails = array_filter(array_map(
+            fn ($e) => strtolower(trim($e)),
+            explode(',', (string) env('API_MULTI_DEVICE_EMAILS', ''))
+        ));
+        $isMultiDevice = in_array(strtolower((string) $user->email), $multiDeviceEmails, true);
+
+        if ($isMultiDevice && $user->api_token) {
+            $api_token = $user->api_token;
+        } else {
+            // Generate unique API token
+            do {
+                $api_token = Str::random(60);
+            } while (User::where('api_token', $api_token)->exists());
+        }
 
         // Update user with new token
         $user->update([

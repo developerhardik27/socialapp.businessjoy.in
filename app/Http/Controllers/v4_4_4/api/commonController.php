@@ -206,6 +206,35 @@ class commonController extends Controller
     }
 
     /**
+     * True when the logged-in user's family person is an active karobari
+     * member (kraobari_member.familyPersonId). Read live on every call.
+     */
+    protected function isKarobariMember(): bool
+    {
+        try {
+            $fpId = DB::table('users')->where('id', $this->userId)->value('family_person_id');
+            if (!$fpId) {
+                return false;
+            }
+            return DB::connection('dynamic_connection')->table('kraobari_member')
+                ->where('familyPersonId', $fpId)
+                ->where('is_deleted', 0)
+                ->exists();
+        } catch (\Throwable $e) {
+            Log::warning('isKarobariMember check failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Karobari meeting read access: karobari members, moderators, admins.
+     */
+    protected function canViewKarobariMeetings(): bool
+    {
+        return $this->isKarobariMember() || $this->isModeratorOrAdmin();
+    }
+
+    /**
      * Master user ids hidden from the current viewer by a block in either
      * direction (viewer blocked them, or they blocked the viewer).
      * Admins/moderators see everything so they can handle reports.

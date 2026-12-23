@@ -134,6 +134,11 @@ class NotificationService
      * Notify all Karobari members AND all admins (role = 1) of this company.
      * A user who is both is only notified once (deduped in createAndPush).
      */
+    /**
+     * Meeting notifications (new/updated meeting + 24h/4h reminders) go to
+     * karobari members only — not to admins or other company users unless
+     * they are karobari members themselves.
+     */
     public function notifyKarobariMembersAndAdmins(string $type, string $title, string $body, string $itemType, $itemId)
     {
         $familyPersonIds = DB::connection('dynamic_connection')
@@ -141,15 +146,14 @@ class NotificationService
             ->where('is_deleted', 0)
             ->pluck('familyPersonId');
 
+        if ($familyPersonIds->isEmpty()) {
+            return;
+        }
+
         $recipientIds = DB::connection()->table('users')
             ->where('company_id', $this->companyId)
             ->where('is_deleted', 0)
-            ->where(function ($q) use ($familyPersonIds) {
-                $q->whereIn('role', [1, 2]);
-                if ($familyPersonIds->isNotEmpty()) {
-                    $q->orWhereIn('family_person_id', $familyPersonIds);
-                }
-            })
+            ->whereIn('family_person_id', $familyPersonIds)
             ->pluck('id')
             ->all();
 

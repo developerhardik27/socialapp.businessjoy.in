@@ -63,7 +63,7 @@ class ShakhController extends commonController
      */
     public function store(Request $request)
     {
-        if ($this->rp['societymodule']['familymembers']['add'] != 1) {
+        if (!$this->isAppAdmin()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $validator = Validator::make($request->all(), [
@@ -91,7 +91,7 @@ class ShakhController extends commonController
      */
     public function update(Request $request, $id)
     {
-        if ($this->rp['societymodule']['familymembers']['edit'] != 1) {
+        if (!$this->isAppAdmin()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $validator = Validator::make($request->all(), [
@@ -139,7 +139,7 @@ class ShakhController extends commonController
      */
     public function destroy($id)
     {
-        if ($this->rp['societymodule']['familymembers']['delete'] != 1) {
+        if (!$this->isAppAdmin()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $shakh = $this->shakhModel::where('id', $id)->where('is_deleted', 0)->first();

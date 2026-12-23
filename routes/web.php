@@ -30,7 +30,7 @@ if (!function_exists('getadminversion')) {
 
 
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('admin.login');
 });
 
 Route::get('/downloadmaintemplate', function () {
@@ -57,6 +57,11 @@ Route::get('/privacyandpolicies', function () {
 Route::get('/sokhda-privacy-policy', function () {
     return response()->file(resource_path('pages/sokhda-privacy-policy.html'));
 })->name('sokhda.privacypolicy')->withoutMiddleware([CheckSession::class]);
+
+// Sokhda app child safety standards - public standalone page (Google Play requirement)
+Route::get('/sokhda-child-safety', function () {
+    return response()->file(resource_path('pages/sokhda-child-safety.html'));
+})->name('sokhda.childsafety')->withoutMiddleware([CheckSession::class]);
 
 Route::get('/termsandconditions', function () {
     return view('termsandconditions');

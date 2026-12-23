@@ -1702,6 +1702,19 @@ class versionupdateController extends commonController
                             Log::error('uploads:fix-space-filenames failed: ' . $e->getMessage());
                         }
 
+                        // seed the Google-review test member for the companies
+                        // listed in REVIEW_SEED_COMPANY_IDS (.env). Credentials
+                        // are written to the log for sharing with reviewers.
+                        $reviewCompanies = array_filter(array_map('trim', explode(',', (string) env('REVIEW_SEED_COMPANY_IDS', ''))));
+                        if (in_array((string) $company->id, $reviewCompanies, true)) {
+                            try {
+                                Artisan::call('sokhda:seed-review-data', ['--company' => $company->id]);
+                                Log::info('[REVIEW-ACCOUNT] sokhda:seed-review-data output: ' . Artisan::output());
+                            } catch (Exception $e) {
+                                Log::error('[REVIEW-ACCOUNT] sokhda:seed-review-data failed: ' . $e->getMessage());
+                            }
+                        }
+
                         return $this->successresponse(200, 'message', 'Company version succesfully updated');
                     });
                 } else {

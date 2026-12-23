@@ -160,6 +160,14 @@ class MemberController extends commonController
             return $this->successresponse(404, 'message', 'No Data Found');
         }
 
+        $validator = Validator::make($request->all(), [
+            'work_type'  => 'nullable|in:job,business,homemaker,retired,student,farmer,none',
+            'blood_type' => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
+        ]);
+        if ($validator->fails()) {
+            return $this->successresponse(422, 'message', $validator->errors()->first());
+        }
+
         if (!empty($request->family_person_id) && (int)$request->main_family_member === 1) {
 
             $personData = [
@@ -202,7 +210,7 @@ class MemberController extends commonController
 
             // new optional fields: keep existing values when not supplied
             foreach (['work_type', 'retired_title', 'retired_description', 'study_level',
-                      'study_institute', 'study_course', 'study_year', 'education'] as $field) {
+                      'study_institute', 'study_course', 'study_year', 'education', 'blood_type'] as $field) {
                 if ($request->has($field)) {
                     $personData[$field] = $this->blankToNull($request->$field);
                 }

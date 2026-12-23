@@ -67,10 +67,12 @@ class DonestiontypeController extends commonController
         }
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'category' => 'nullable|in:regular,jamanvar',
         ]);
-        
+
         $donestiontype = $this->donestiontypeModel::create([
             'name' => $validated['name'],
+            'category' => $validated['category'] ?? 'regular',
             'created_by' => $this->userId,
         ]);
         if(!$donestiontype){
@@ -108,12 +110,17 @@ class DonestiontypeController extends commonController
         }
          $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'category' => 'nullable|in:regular,jamanvar',
         ]);
-        
-        $donestiontype = $this->donestiontypeModel::where('id', $id)->update([
+
+        $updateData = [
             'name' => $validated['name'],
             'updated_by' => $this->userId,
-        ]);
+        ];
+        if ($request->has('category')) {
+            $updateData['category'] = $validated['category'] ?? 'regular';
+        }
+        $donestiontype = $this->donestiontypeModel::where('id', $id)->update($updateData);
         if(!$donestiontype){
             return $this->successresponse(500, 'message', 'Donation type not updated');
         }

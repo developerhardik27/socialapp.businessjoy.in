@@ -321,10 +321,17 @@ class DonorController extends commonController
             ->where('is_deleted', 0)
             ->pluck('img', 'family_person_id');
 
-        $persons->each(function ($person) use ($userImages) {
+        $memberRows = $this->memberModel::whereIn('family_person_id', $persons->pluck('id'))
+            ->where('is_deleted', 0)
+            ->get(['family_person_id', 'receipt_number', 'lifetime_member_no'])
+            ->keyBy('family_person_id');
+
+        $persons->each(function ($person) use ($userImages, $memberRows) {
             $img = $userImages[$person->id] ?? null;
             $person->img = $img;
             $person->image_url = $img ? url('uploads/' . $img) : null;
+            $person->receipt_number = $memberRows[$person->id]->receipt_number ?? null;
+            $person->lifetime_member_no = $memberRows[$person->id]->lifetime_member_no ?? null;
         });
 
         return $this->successresponse(200, 'data', $persons);

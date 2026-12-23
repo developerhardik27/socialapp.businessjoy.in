@@ -61,13 +61,93 @@ class typeorstatusController extends commonController
 
     public function typeindex(Request $request)
     {
-        $types = $this->typeModel::where('category', $request->page)->get();
+        $types = $this->typeModel::where('category', $request->page)->where('is_deleted', 0)->get();
         if(!$types)
             {
                 return $this->successresponse(404, 'message', 'Type not found');
             }
         return $this->successresponse(200,'types',$types);
     }
+
+    /**
+     * POST /applicationtype/add - admin only.
+     * Creates an application type with optional max_amount (empty = no limit).
+     */
+    public function applicationTypeStore(Request $request)
+    {
+        if (!$this->isAppAdmin()) {
+            return $this->successresponse(500, 'message', 'You are Unauthorized');
+        }
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'max_amount' => 'nullable|numeric|min:0',
+        ]);
+        if ($validator->fails()) {
+            return $this->successresponse(422, 'message', $validator->errors()->first());
+        }
+        $type = $this->typeModel::create([
+            'name' => trim($request->name),
+            'category' => 'application',
+            'max_amount' => $request->max_amount === '' || $request->max_amount === null
+                ? null : $request->max_amount,
+            'created_by' => $this->userId,
+        ]);
+        return $this->successresponse(200, 'type', $type);
+    }
+
+    /**
+     * PUT /applicationtype/update/{id} - admin only.
+     */
+    public function applicationTypeUpdate(Request $request, $id)
+    {
+        if (!$this->isAppAdmin()) {
+            return $this->successresponse(500, 'message', 'You are Unauthorized');
+        }
+        $type = $this->typeModel::where('id', $id)
+            ->where('category', 'application')
+            ->where('is_deleted', 0)
+            ->first();
+        if (!$type) {
+            return $this->successresponse(404, 'message', 'Type not found');
+        }
+        $validator = Validator::make($request->all(), [
+            'name' => 'nullable|string|max:255',
+            'max_amount' => 'nullable|numeric|min:0',
+        ]);
+        if ($validator->fails()) {
+            return $this->successresponse(422, 'message', $validator->errors()->first());
+        }
+        $data = ['updated_by' => $this->userId];
+        if ($request->has('name')) {
+            $data['name'] = trim($request->name);
+        }
+        if ($request->has('max_amount')) {
+            $data['max_amount'] = $request->max_amount === '' || $request->max_amount === null
+                ? null : $request->max_amount;
+        }
+        $type->update($data);
+        return $this->successresponse(200, 'type', $type->fresh());
+    }
+
+    /**
+     * PUT /applicationtype/delete/{id} - admin only (soft delete).
+     */
+    public function applicationTypeDestroy(Request $request, $id)
+    {
+        if (!$this->isAppAdmin()) {
+            return $this->successresponse(500, 'message', 'You are Unauthorized');
+        }
+        $type = $this->typeModel::where('id', $id)
+            ->where('category', 'application')
+            ->where('is_deleted', 0)
+            ->first();
+        if (!$type) {
+            return $this->successresponse(404, 'message', 'Type not found');
+        }
+        $type->update(['is_deleted' => 1, 'updated_by' => $this->userId]);
+        return $this->successresponse(200, 'message', 'Type deleted successfully');
+    }
+
     public function statusindex(Request $request)
     {
         $status = $this->statusModel::where('category', $request->page)->get();

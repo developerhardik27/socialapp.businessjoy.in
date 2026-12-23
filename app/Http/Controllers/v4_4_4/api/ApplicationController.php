@@ -121,6 +121,11 @@ class ApplicationController extends commonController
         if ($validator->fails()) {
             return $this->successresponse(422, 'message', $validator->errors());
         }
+
+        if ($limitError = $this->checkTypeMaxAmount($request->type, $request->amount)) {
+            return $limitError;
+        }
+
         $application = $this->applicationModel::create([
             'familyPersonId' => $request->familyPersonId,
             'details' => $request->details,
@@ -211,6 +216,27 @@ class ApplicationController extends commonController
     /**
      * Family id of the requesting user's own family person record.
      */
+    /**
+     * Reject when the submitted amount exceeds the application type's
+     * max_amount (types table, category='application'). Types are matched
+     * case-insensitively on the trimmed name; empty max_amount = no limit.
+     */
+    private function checkTypeMaxAmount($typeName, $amount)
+    {
+        $type = DB::connection('dynamic_connection')->table('types')
+            ->where('category', 'application')
+            ->where('is_deleted', 0)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim((string) $typeName))])
+            ->first();
+
+        if ($type && $type->max_amount !== null && (float) $amount > (float) $type->max_amount) {
+            return $this->successresponse(422, 'message',
+                'Amount exceeds the maximum limit of ' . $type->max_amount . ' for ' . trim($type->name) . ' applications.');
+        }
+
+        return null;
+    }
+
     private function requesterFamilyId()
     {
         $personId = DB::table($this->masterdbname . '.users')
@@ -288,6 +314,10 @@ class ApplicationController extends commonController
         $application = $this->applicationModel::find($id);
         if(!$application || $this->isOtherFamilyApplication($application)){
             return $this->successresponse(404, 'message', 'Application not found');
+        }
+
+        if ($limitError = $this->checkTypeMaxAmount($request->type, $request->amount)) {
+            return $limitError;
         }
 
         $updateData = [
