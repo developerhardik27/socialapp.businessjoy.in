@@ -60,6 +60,9 @@ class JobController extends commonController
         $jobs = $this->jobModel::leftJoin('family_person', 'jobs.familyPersonId', '=', 'family_person.id')
         ->where('jobs.is_deleted', 0)
         ->whereNotIn('jobs.created_by', $this->hiddenByBlockUserIds())
+        ->when($this->isReviewAccountUser(), function ($q) {
+            $q->where('jobs.created_by', $this->userId);
+        })
         ->select(
             'jobs.*',
             'family_person.full_name as family_person_name'

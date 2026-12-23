@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\v4_4_4\api;
 
 use Throwable;
+use App\Models\User;
 use App\Models\company;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -264,7 +265,108 @@ class commonController extends Controller
         } catch (\Throwable $e) {
             $this->hiddenBlockIds = [];
         }
+        // Review (Play Store test) accounts: real members must never see their
+        // sample posts/events/jobs. Review accounts themselves see only their
+        // own content, handled via restrictToOwnContentForReview().
+        if (!$this->isReviewAccountUser()) {
+            $this->hiddenBlockIds = array_values(array_unique(array_merge(
+                $this->hiddenBlockIds,
+                $this->reviewAccountUserIds()
+            )));
+        }
         return $this->hiddenBlockIds;
+    }
+
+    /** @var array|null cached master user ids of review accounts */
+    private $reviewUserIds = null;
+    private $isReviewAccount = null;
+
+    /** Emails configured as review accounts (REVIEW_ACCOUNT_EMAILS, comma separated). */
+    protected function reviewAccountEmails(): array
+    {
+        return array_filter(array_map('trim', array_map('strtolower',
+            explode(',', (string) env('REVIEW_ACCOUNT_EMAILS', '')))));
+    }
+
+    /** Master user ids belonging to review accounts. */
+    protected function reviewAccountUserIds(): array
+    {
+        if ($this->reviewUserIds !== null) {
+            return $this->reviewUserIds;
+        }
+        $emails = $this->reviewAccountEmails();
+        if (empty($emails)) {
+            return $this->reviewUserIds = [];
+        }
+        try {
+            $this->reviewUserIds = User::whereIn(DB::raw('LOWER(email)'), $emails)
+                ->pluck('id')->map(fn($id) => (int) $id)->all();
+        } catch (\Throwable $e) {
+            $this->reviewUserIds = [];
+        }
+        return $this->reviewUserIds;
+    }
+
+    /** True when the logged-in user is itself a review account. */
+    protected function isReviewAccountUser(): bool
+    {
+        if ($this->isReviewAccount !== null) {
+            return $this->isReviewAccount;
+        }
+        $emails = $this->reviewAccountEmails();
+        if (empty($emails) || !$this->userId) {
+            return $this->isReviewAccount = false;
+        }
+        try {
+            $this->isReviewAccount = User::where('id', $this->userId)
+                ->whereIn(DB::raw('LOWER(email)'), $emails)->exists();
+        } catch (\Throwable $e) {
+            $this->isReviewAccount = false;
+        }
+        return $this->isReviewAccount;
+    }
+
+    /** family ids belonging to review accounts. */
+    protected function reviewFamilyIds(): array
+    {
+        $userIds = $this->reviewAccountUserIds();
+        if (empty($userIds)) {
+            return [];
+        }
+        try {
+            $personIds = User::whereIn('id', $userIds)
+                ->whereNotNull('family_person_id')
+                ->pluck('family_person_id');
+            if ($personIds->isEmpty()) {
+                return [];
+            }
+            return DB::connection('dynamic_connection')->table('family_person')
+                ->whereIn('id', $personIds)
+                ->pluck('family_id')->map(fn($id) => (int) $id)->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * family_person ids inside review-account families — used to keep the
+     * sample family invisible to real members (and only the sample family
+     * visible to the review account).
+     */
+    protected function reviewFamilyPersonIds(): array
+    {
+        $familyIds = $this->reviewFamilyIds();
+        if (empty($familyIds)) {
+            return [];
+        }
+        try {
+            return DB::connection('dynamic_connection')->table('family_person')
+                ->whereIn('family_id', $familyIds)
+                ->where('is_deleted', 0)
+                ->pluck('id')->map(fn($id) => (int) $id)->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     /**

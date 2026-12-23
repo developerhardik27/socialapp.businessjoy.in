@@ -592,6 +592,7 @@ class KarobarimeetingController extends commonController
             ->select(
                 'kraobari_member.*',
                 'family_person.full_name',
+                'family_person.grandfather_name',
                 'family_person.email',
                 'fp_user.img',
                 'members.lifetime_member_no',

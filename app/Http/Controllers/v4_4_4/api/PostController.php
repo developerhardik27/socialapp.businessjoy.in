@@ -60,6 +60,9 @@ class PostController extends commonController
         $posts = $this->postModel::leftJoin('family_person', 'posts.familyPersonId', '=', 'family_person.id')
         ->where('posts.is_deleted', 0)
         ->whereNotIn('posts.created_by', $this->hiddenByBlockUserIds())
+        ->when($this->isReviewAccountUser(), function ($q) {
+            $q->where('posts.created_by', $this->userId);
+        })
         ->select(
             'posts.*',
             'family_person.full_name as family_person_name'

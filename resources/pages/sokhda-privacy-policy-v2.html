@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy - Sokhda Nagrik Mandal</title>
+<style>
+:root{--g900:#04342C;--g700:#085041;--g500:#0F6E56;--g100:#E3F1EA;--ink:#1F1B16;--muted:#6B6259;--line:#E2E8E3;--bg:#F4F7F5}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.7}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+
+/* Header */
+.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(160deg,var(--g900),var(--g700));color:#fff;text-align:center;padding:84px 0 140px}
+.hero::before,.hero::after{content:"";position:absolute;z-index:-1;border-radius:50%;border:44px solid rgba(255,255,255,.06);animation:float 9s ease-in-out infinite alternate}
+.hero::before{width:360px;height:360px;top:-130px;left:-110px}
+.hero::after{width:300px;height:300px;right:-90px;bottom:-110px;animation-delay:-4s}
+.hero h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(2.3rem,6vw,4rem);line-height:1.1;margin:0 0 22px;animation:rise .7s ease backwards}
+.hero p{display:inline-block;margin:0;padding:10px 28px;border:1px solid var(--g500);border-radius:40px;background:var(--g700);color:var(--g100);font-size:.92rem;line-height:1.6;animation:rise .7s .15s ease backwards;transition:transform .25s,background .25s,box-shadow .25s}
+.hero p:hover{transform:translateY(-3px);background:var(--g500);box-shadow:0 12px 26px rgba(0,0,0,.3)}
+
+/* Floating intro card */
+main{position:relative}
+.intro{max-width:820px;margin:-72px auto 32px;padding:32px 40px;background:#fff;border-radius:24px;box-shadow:0 22px 50px rgba(4,52,44,.18);text-align:center;font-family:Georgia,"Times New Roman",serif;font-size:1.28rem;color:var(--g700);animation:rise .7s .3s ease backwards}
+
+/* Section cards */
+section{display:grid;grid-template-columns:240px minmax(0,1fr);gap:40px;margin-bottom:20px;padding:36px 40px;background:#fff;border:1px solid var(--line);border-radius:22px;transition:transform .3s,box-shadow .3s,border-color .3s}
+section:hover{transform:translateY(-4px);border-color:var(--g500);box-shadow:0 18px 40px rgba(4,52,44,.12)}
+h2{margin:0;align-self:start;position:sticky;top:24px;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:1.45rem;line-height:1.3;color:var(--g700)}
+h2::after{content:"";display:block;width:44px;height:4px;margin-top:14px;background:var(--g500);border-radius:4px;transition:width .35s}
+section:hover h2::after{width:96px}
+p{margin:0 0 .9rem}
+section p:last-child{margin-bottom:0}
+
+/* List */
+ul{list-style:none;margin:0 0 1rem;padding:0}
+li{position:relative;padding:12px 12px 12px 36px;border-radius:12px;border-bottom:1px dashed var(--line);transition:background .25s,transform .25s}
+li:last-child{border-bottom:0}
+li::before{content:"";position:absolute;left:12px;top:22px;width:9px;height:9px;border-radius:50% 50% 0 50%;background:var(--g500);transition:transform .35s}
+li:hover{background:var(--g100);transform:translateX(6px)}
+li:hover::before{transform:rotate(45deg) scale(1.4)}
+
+strong{color:var(--g900)}
+a{color:var(--g500);font-weight:600;text-decoration:none;background:linear-gradient(currentColor,currentColor) left bottom/100% 1px no-repeat;transition:color .25s,background-size .25s}
+a:hover{color:var(--g900);background-size:100% 3px}
+a:focus-visible{outline:3px solid var(--g500);outline-offset:3px}
+
+/* Tables */
+table{width:100%;border-collapse:separate;border-spacing:0;margin:0 0 1.2rem;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.94rem}
+th,td{text-align:left;vertical-align:top;padding:14px 16px;border-bottom:1px solid var(--line);transition:background .25s,color .25s,box-shadow .25s}
+th{background:var(--g700);color:#fff;font-weight:600}
+td:first-child{background:var(--g100);color:var(--g900);font-weight:600;width:28%}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#EEF7F2}
+tr:hover td:first-child{background:var(--g500);color:#fff;box-shadow:inset 5px 0 var(--g900)}
+
+/* Delete account and contact */
+section#delete-account{display:block;scroll-margin-top:20px;background:linear-gradient(160deg,var(--g900),var(--g700));color:#fff;border-color:var(--g900);padding:40px 44px}
+#delete-account h2{position:static;color:#fff;margin-bottom:18px}
+#delete-account h2::after{background:var(--g100)}
+#delete-account strong{color:var(--g100)}
+#delete-account li{border-color:var(--g700)}
+#delete-account li::before{background:var(--g100)}
+#delete-account li:hover{background:rgba(255,255,255,.1)}
+section.contact{background:var(--g100)}
+footer{height:14px;background:var(--g900);margin-top:56px}
+
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+@keyframes float{to{transform:translate(32px,24px) scale(1.08)}}
+/* Cards appear while scrolling, in browsers that support it */
+@supports (animation-timeline:view()){
+section{animation:reveal linear both;animation-timeline:view();animation-range:entry 0px entry 180px}
+@keyframes reveal{from{opacity:0;translate:0 36px}}
+}
+
+@media(max-width:780px){
+.wrap{padding:0 16px}
+.hero{padding:52px 0 104px}
+.intro{margin-top:-60px;padding:24px 20px;font-size:1.1rem}
+section{display:block;padding:28px 20px}
+h2{position:static;margin-bottom:18px;font-size:1.3rem}
+section#delete-account{padding:28px 20px}
+table.wide,.wide tbody,.wide tr,.wide td{display:block;width:100%}
+.wide tr:first-child{display:none}
+.wide td{border:0;padding:6px 16px}
+.wide td:first-child{width:100%;padding:12px 16px}
+.wide tr{border-bottom:1px solid var(--line);padding-bottom:8px}
+.wide tr:last-child{border-bottom:0}
+}
+@media(prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+*,*::before,*::after{animation:none!important;transition:none!important}
+}
+@media print{section{animation:none!important}}
+</style></head><body>
+<header class="hero"><div class="wrap">
+<h1>Privacy Policy</h1>
+<p>Sokhda Nagrik Mandal app<br>Effective from: 22 December 2026</p>
+</div></header>
+<main class="wrap">
+
+<p class="intro">This app is run by Shree Sokhda Nagrik Mandal ("the Mandal", "we") for members of the samaj. This policy explains what information the app uses, who can see it, and what choices you have.</p>
+
+<section><h2>1. Information we collect</h2><div>
+<table>
+<tbody><tr><th>Information</th><th>Examples</th></tr>
+<tr><td>Member and family details</td><td>Name, grandfather's name, date of birth, gender, marital status, blood type, relation to the family head, mobile number, email, address, shakh, member number and photo</td></tr>
+<tr><td>Work and education</td><td>Job or business, company, work address, services, studies and education</td></tr>
+<tr><td>What you share</td><td>Posts, jobs, events, comments, likes, photos and videos</td></tr>
+<tr><td>Marriage biodata</td><td>The description and file you choose to add</td></tr>
+<tr><td>Help applications</td><td>Type of help, reason, amount and documents. These can include medical, education or financial details.</td></tr>
+<tr><td>Donations</td><td>Donor name, contact details, amount, date and type. The app records donations; it does not take payments.</td></tr>
+<tr><td>Mandal work</td><td>Karobari membership, meetings and attendance</td></tr>
+<tr><td>Login details</td><td>Email, password, date and time, internet (IP) address, country, and phone make and model</td></tr>
+<tr><td>Notifications</td><td>A code that lets us send alerts to your phone, and your alert choices</td></tr>
+<tr><td>Reports and blocks</td><td>What you reported and why, and the members you blocked</td></tr>
+</tbody></table>
+<p>Some details may be added by your family head or a Mandal admin. If someone added your details and you want them changed or removed, contact us.</p>
+</div></section>
+
+<section><h2>2. Phone permissions</h2><div>
+<ul>
+<li><strong>Location:</strong> used only when you search for a place or tap "my location" while choosing a place on the map. We don't track you or use your location in the background. The place you choose is saved with the event, job or meeting.</li>
+<li><strong>Camera and photos:</strong> used only when you take or choose a picture or video.</li>
+<li><strong>Notifications:</strong> used to send samaj updates. You can turn them off.</li>
+<li><strong>Fingerprint or Face ID:</strong> checked by your phone. We never receive your fingerprint or face data.</li>
+</ul>
+</div></section>
+
+<section><h2>3. Why we use it</h2><div>
+<ul>
+<li>To log you in and keep accounts safe</li>
+<li>To run the member directory, family tree and samaj updates</li>
+<li>To handle help applications, donations, meetings and attendance</li>
+<li>To send notifications, including birthdays</li>
+<li>To review reports and remove harmful content</li>
+</ul>
+<p>We don't sell your information, show advertisements or track you across other apps.</p>
+</div></section>
+
+<section><h2>4. Who can see it</h2><div>
+<ul>
+<li><strong>Logged-in members</strong> can see the member directory, including contact, address, family, work and education details, as well as posts, jobs, events, comments, biodata and approved donations.</li>
+<li><strong>Medical and Education applications</strong> can be seen only by admins, the person who applied and their family. <strong>Other types of application can be seen by logged-in members.</strong></li>
+<li><strong>Admins</strong> manage member records, applications and donations. Admins and moderators see reported content. The author is never told who reported them.</li>
+<li><strong>Birthdays</strong> are shown to members unless you turn this off in Notifications and privacy.</li>
+</ul>
+<p>Anyone who can see something may share it outside the app, so please post with care.</p>
+</div></section>
+
+<section><h2>5. Services we use</h2><div>
+<table class="wide">
+<tbody><tr><th>Service</th><th>Why</th><th>What it receives</th></tr>
+<tr><td>Our hosting and technical team, Ocean MNC</td><td>Runs the app and its server</td><td>Information stored in the app</td></tr>
+<tr><td>Expo, Google Firebase and Apple</td><td>Deliver notifications</td><td>Your phone's notification code and the message</td></tr>
+<tr><td>Google Sign-In (Android, if you use it)</td><td>Logs you in</td><td>Your Google account details used to confirm your email</td></tr>
+<tr><td>OpenStreetMap, or another map service we choose</td><td>Shows the map and finds the address of a place</td><td>The map area and place you choose, and your IP address</td></tr>
+<tr><td>Your phone's location service (Google or Apple)</td><td>Finds places you search for</td><td>The place or address searched for</td></tr>
+<tr><td>Cloudflare or ipify</td><td>Finds the IP address and country for login history</td><td>Your IP address</td></tr>
+<tr><td>unpkg and cdnjs</td><td>Load the map and PDF viewers</td><td>Your IP address</td></tr>
+</tbody></table>
+<p>If you open WhatsApp, Google Maps or Apple Maps from the app, their own privacy policies apply. Some of these services may handle information outside India. We may also share information when the law requires it.</p>
+</div></section>
+
+<section><h2>6. Information kept on your phone</h2><div>
+<p>The app keeps your login securely on your phone. It also keeps member names, cities and mobile numbers so you can find a number without internet. This offline list is removed when you log out. If you turn on fingerprint or Face ID login, your email and password are kept in your phone's secure storage, protected by your fingerprint or face.</p>
+</div></section>
+
+<section><h2>7. Children</h2><div>
+<p>Accounts are for people aged 18 or over. Children's details may be included in a family record only by a parent or guardian, or with their consent. A parent or guardian can ask us to correct or remove them.</p>
+</div></section>
+
+<section><h2>8. How long we keep it</h2><div>
+<p>We keep your information while you are a member or have an account. When an account is deleted, its login and member details are deleted too, except records we must keep by law, such as donation accounts.</p>
+</div></section>
+
+<section><h2>9. Your choices and rights</h2><div>
+<ul>
+<li><strong>See or correct your details:</strong> open My profile, or contact us.</li>
+<li><strong>Delete your account:</strong> open Other, then Login &amp; password, then Delete account. Family heads and admins should contact us, because their role must first be passed to someone else. If you no longer have the app, see <a href="#delete-account">How to delete your account</a>.</li>
+<li><strong>Turn off alerts or hide your birthday:</strong> open Notifications and privacy.</li>
+<li><strong>Report or block:</strong> use the menu on a post or comment.</li>
+<li><strong>Withdraw consent, or name someone to act for you</strong> if you die or can't act yourself: contact us.</li>
+</ul>
+<p>Deleting your account doesn't automatically remove everything you posted. Delete those items first, or ask us to remove them.</p>
+</div></section>
+
+<section id="delete-account"><h2>10. How to delete your Sokhda Nagrik Mandal account</h2>
+<ul>
+<li><strong>In the app:</strong> open Other, then Login &amp; password, then Delete account.</li>
+<li><strong>Without the app:</strong> email jay@oceanmnc.com with the subject "Delete my account". Give your name and registered mobile number. We will check that the request is from you, delete the account within 30 days and tell you when it's done.</li>
+</ul>
+<p>Your login and member details are deleted. Records we must keep by law, such as donation accounts, are kept.</p>
+</section>
+
+<section><h2>11. Security</h2><div>
+<p>Information is sent between the app and our server over an encrypted connection, and access depends on each person's role. No system is completely secure. If a data breach affects you, we will inform you as the law requires.</p>
+</div></section>
+
+<section><h2>12. Changes to this policy</h2><div>
+<p>We will update this page when the policy changes and tell members in the app about important changes.</p>
+</div></section>
+
+<section class="contact"><h2>13. Contact and complaints</h2><div>
+<p>Shree Sokhda Nagrik Mandal<br>Contact person: Jay Patel<br>Address: <span style="white-space: pre-line;">2nd Floor/04, Arved Transcube Plaza, Bandhu Nagar, Vijay Nagar, Ranip, Ahmedabad, Gujarat 382480</span><br>Email: jay@oceanmnc.com<br>Phone: +91 9998111874</p>
+<p>We will reply within 30 days. If you're not satisfied, you may complain to the Data Protection Board of India where the law allows.</p>
+</div></section>
+</main>
+<footer></footer>
+</body></html>

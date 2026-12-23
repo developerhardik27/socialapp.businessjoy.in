@@ -468,3 +468,35 @@ All endpoints validating work_type now accept `farmer` in addition to
 - **Shakh rename** — `PUT /api/shakh/{id}` `{name}` renames and keeps members
   linked. Delete is a separate route: `PUT /api/shakh/delete/{id}`. If
   `PUT shakh/{id}` was deleting for you, that was the old build — deploy first.
+
+---
+
+## API change list 2 — grandfather_name, full name, email rule, moderator events (23 Dec 2026)
+
+**`grandfather_name`** — new optional `family_person` field, **men only**
+(server clears it for non-male records). A tenant migration adds the column.
+
+- Accepted in: `addfamily`, `updatefamily`, `updatemember`,
+  `PUT updatefamilyperson/{id}`.
+- Returned in: `persons`, `member`, `loadkarobarimember`, `family/{id}`,
+  `family/edit/{id}`.
+- On the head's own record it is locked (server ignores it), same as
+  `first_name`/`surname`.
+- Validation: `nullable|string|max:255`.
+
+**Full name format (men)** — `first_name + last_name (father) +
+grandfather_name + surname`. `full_name` is already stored/returned this way —
+women's names are unchanged. No app-side change needed; just display
+`full_name`.
+
+**`updatefamilyperson` email rule** — only the person themselves or an admin
+can change `email`. If a family head edits another member and sends `email`,
+the server ignores it.
+
+**Moderator events** — `can_moderate` users may `POST /api/events` even if not
+karobari members. Edit/delete of an event is allowed only for its creator or
+an admin (`403 You are Unauthorized` otherwise).
+
+**Review account** — content created by `REVIEW_ACCOUNT_EMAILS` accounts is
+hidden from normal members (posts, events, jobs, biodata, persons, member,
+family lists). The review account sees only its own sample data.

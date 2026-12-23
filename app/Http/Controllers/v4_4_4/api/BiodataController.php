@@ -48,6 +48,10 @@ class BiodataController extends commonController
         // any logged-in member can view all biodata
         $biodata = $this->biodataModel::leftJoin('family_person', 'biodata.familyPersonId', '=', 'family_person.id')
             ->where('biodata.is_deleted', 0)
+            ->whereNotIn('biodata.created_by', $this->hiddenByBlockUserIds())
+            ->when($this->isReviewAccountUser(), function ($q) {
+                $q->where('biodata.created_by', $this->userId);
+            })
             ->select('biodata.*', 'family_person.first_name as familyPersonName')
             ->get();
 

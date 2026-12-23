@@ -220,6 +220,10 @@
                             <input type="text" class="form-control" name="famliypersons[${i}][last_name]" placeholder="Last Name" />
                         </div>
                         <div class="col-sm-4 mb-2">
+                            <label class="form-label">Grandfather's Name:</label>
+                            <input type="text" class="form-control" name="famliypersons[${i}][grandfather_name]" placeholder="Grandfather's Name" />
+                        </div>
+                        <div class="col-sm-4 mb-2">
                             <label class="form-label">Surname:</label>
                             <input type="text" class="form-control" name="famliypersons[${i}][surname]" placeholder="Surname" />
                         </div>

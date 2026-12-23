@@ -60,6 +60,9 @@ class EventController extends commonController
         $events = $this->eventModel::leftJoin('family_person', 'events.familyPersonId', '=', 'family_person.id')
         ->where('events.is_deleted', 0)
         ->whereNotIn('events.created_by', $this->hiddenByBlockUserIds())
+        ->when($this->isReviewAccountUser(), function ($q) {
+            $q->where('events.created_by', $this->userId);
+        })
         ->select(
             'events.*',
             'family_person.full_name as family_person_name'
@@ -168,7 +171,8 @@ class EventController extends commonController
     }
     public function store(Request $request)
     {
-        if ($this->rp['societymodule']['event']['add'] != 1) {
+        // moderators (can_moderate) may create events even without the rp flag
+        if ($this->rp['societymodule']['event']['add'] != 1 && !$this->canModerate()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
 
@@ -398,6 +402,11 @@ class EventController extends commonController
         
         if(!$event){
             return $this->errorresponse(404, 'message', 'No such event found!');
+        }
+
+        // non-admins (including moderators) may edit only their own events
+        if (!$this->isAppAdmin() && $event->created_by != $this->userId) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
         
         $updateData = [

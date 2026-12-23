@@ -59,6 +59,15 @@ class FamilyPersonController extends commonController
             $family = $family->where('created_by', $this->userId);
         }
 
+        // review-account sample family stays invisible to real members;
+        // the review account sees only its own family
+        $reviewFamilyIds = $this->reviewFamilyIds();
+        if ($this->isReviewAccountUser()) {
+            $family->whereIn('id', $reviewFamilyIds);
+        } elseif (!empty($reviewFamilyIds) && !$this->isModeratorOrAdmin()) {
+            $family->whereNotIn('id', $reviewFamilyIds);
+        }
+
         $family = $family->get();
 
         if ($family->isEmpty()) {
@@ -291,6 +300,20 @@ class FamilyPersonController extends commonController
     }
 
     /**
+     * Display full name. Men: first + father(last_name) + grandfather + surname.
+     * Women (and unknown gender): first + last_name + surname (unchanged).
+     */
+    private function buildFullName($first, $last, $grandfather, $surname, $gender = null)
+    {
+        $parts = [$first, $last];
+        if (mb_strtolower((string) $gender) === 'male') {
+            $parts[] = $grandfather;
+        }
+        $parts[] = $surname;
+        return implode(' ', array_filter(array_map('trim', array_filter($parts))));
+    }
+
+    /**
      * Attach the linked user's profile image (users.img) to a family person record.
      * Image is stored as "{companyId}/user_{userId}/{filename}" under public/uploads.
      */
@@ -340,7 +363,7 @@ class FamilyPersonController extends commonController
             'shakh', 'shakh_id',
             'work_type', 'retired_title', 'retired_description',
             'study_level', 'study_institute', 'study_course', 'study_year',
-            'education', 'blood_type',
+            'education', 'blood_type', 'grandfather_name',
         ];
     }
 
@@ -433,6 +456,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.study_year'            => 'nullable|string|max:255',
             'famliypersons.*.education'             => 'nullable|string|max:255',
             'famliypersons.*.blood_type'            => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
+            'famliypersons.*.grandfather_name'      => 'nullable|string|max:255',
             'famliypersons.*.img'                   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'famliypersons.required'                        => 'Family persons are required',
@@ -514,8 +538,12 @@ class FamilyPersonController extends commonController
 
         try {
             $main = array_values($mainMembers)[0];
-            $mainFullName = trim(
-                ($main['first_name'] ?? '') . ' ' . ($main['last_name'] ?? '') . ' ' . ($main['surname'] ?? '')
+            $mainFullName = $this->buildFullName(
+                $main['first_name'] ?? '',
+                $main['last_name'] ?? '',
+                $main['grandfather_name'] ?? '',
+                $main['surname'] ?? '',
+                $main['gender'] ?? null
             );
 
             $family = $this->familyModel::create([
@@ -533,7 +561,7 @@ class FamilyPersonController extends commonController
                 'business_intro', 'services', 'seo_keywords', 'shakh',
                 'work_type', 'retired_title', 'retired_description',
                 'study_level', 'study_institute', 'study_course', 'study_year',
-                'education', 'blood_type',
+                'education', 'blood_type', 'grandfather_name',
             ];
             $intFields = [
                 'dob', 'age',
@@ -559,10 +587,17 @@ class FamilyPersonController extends commonController
 
                 $personData = $this->resolveShakhFields($familyPerson, $personData);
 
-                $personData['full_name'] = trim(
-                    ($familyPerson['first_name'] ?? '') . ' ' .
-                    ($familyPerson['last_name'] ?? '') . ' ' .
-                    ($familyPerson['surname'] ?? '')
+                // grandfather_name is men-only
+                if (mb_strtolower((string) ($personData['gender'] ?? '')) !== 'male') {
+                    $personData['grandfather_name'] = null;
+                }
+
+                $personData['full_name'] = $this->buildFullName(
+                    $familyPerson['first_name'] ?? '',
+                    $familyPerson['last_name'] ?? '',
+                    $personData['grandfather_name'] ?? '',
+                    $familyPerson['surname'] ?? '',
+                    $familyPerson['gender'] ?? null
                 );
 
                 // Admin-provided member_id (already validated above; ignored for non-admins)
@@ -735,6 +770,12 @@ class FamilyPersonController extends commonController
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
+        // review-account sample family is visible only to that account and admins
+        if (!$this->isReviewAccountUser() && !$this->isModeratorOrAdmin()
+            && in_array((int) $id, $this->reviewFamilyIds(), true)) {
+            return $this->successresponse(404, 'message', 'Family not found');
+        }
+
        $familyPersons = $this->familyPersonModel
         ::leftJoin('business_sub_category as bsc', 'bsc.id', '=', 'family_person.business_subcategory')
         ->leftJoin('business_category as bc', 'bc.id', '=', 'family_person.business_category')
@@ -792,6 +833,12 @@ class FamilyPersonController extends commonController
         $family = $this->familyModel::where('id', $id)->first();
 
         if (!$family) {
+            return $this->successresponse(404, 'message', 'Family not found');
+        }
+
+        // review-account sample family is visible only to that account and admins
+        if (!$this->isReviewAccountUser() && !$this->isModeratorOrAdmin()
+            && in_array((int) $id, $this->reviewFamilyIds(), true)) {
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
@@ -1120,6 +1167,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.study_year'            => 'nullable|string|max:255',
             'famliypersons.*.education'             => 'nullable|string|max:255',
             'famliypersons.*.blood_type'            => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
+            'famliypersons.*.grandfather_name'      => 'nullable|string|max:255',
             'famliypersons.*.img'                   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'family_id.required'                            => 'Family id is required',
@@ -1248,8 +1296,12 @@ class FamilyPersonController extends commonController
 
             // 5b. Main member full name
             $main = array_values($mainMembers)[0];
-            $mainMemberFullName = trim(
-                ($main['first_name'] ?? '') . ' ' . ($main['last_name'] ?? '') . ' ' . ($main['surname'] ?? '')
+            $mainMemberFullName = $this->buildFullName(
+                $main['first_name'] ?? '',
+                $main['last_name'] ?? '',
+                $main['grandfather_name'] ?? '',
+                $main['surname'] ?? '',
+                $main['gender'] ?? null
             );
 
             $stringFields = [
@@ -1260,7 +1312,7 @@ class FamilyPersonController extends commonController
                 'business_intro', 'services', 'seo_keywords', 'shakh',
                 'work_type', 'retired_title', 'retired_description',
                 'study_level', 'study_institute', 'study_course', 'study_year',
-                'education', 'blood_type',
+                'education', 'blood_type', 'grandfather_name',
             ];
             $intFields = [
                 'dob', 'age',
@@ -1299,10 +1351,17 @@ class FamilyPersonController extends commonController
                 }
                 $personData = $this->resolveShakhFields($familyPerson, $personData);
 
-                $personData['full_name'] = trim(
-                    ($familyPerson['first_name'] ?? '') . ' ' .
-                    ($familyPerson['last_name'] ?? '') . ' ' .
-                    ($familyPerson['surname'] ?? '')
+                // grandfather_name is men-only
+                if (mb_strtolower((string) ($personData['gender'] ?? '')) !== 'male') {
+                    $personData['grandfather_name'] = null;
+                }
+
+                $personData['full_name'] = $this->buildFullName(
+                    $familyPerson['first_name'] ?? '',
+                    $familyPerson['last_name'] ?? '',
+                    $personData['grandfather_name'] ?? '',
+                    $familyPerson['surname'] ?? '',
+                    $familyPerson['gender'] ?? null
                 );
 
                 // Admin-provided member_id (validated above; ignored for non-admins)
@@ -1516,6 +1575,7 @@ class FamilyPersonController extends commonController
             'study_year'          => 'nullable|string|max:255',
             'education'           => 'nullable|string|max:255',
             'blood_type'          => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
+            'grandfather_name'    => 'nullable|string|max:255',
             'img'                 => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ]);
 
@@ -1527,6 +1587,7 @@ class FamilyPersonController extends commonController
         $headLockedFields = [
             'member_id', 'first_name', 'last_name', 'surname',
             'relationship_id', 'shakh_id', 'gender', 'dob', 'age',
+            'grandfather_name',
         ];
         $editingOwnHeadRecord = !$isAdmin && $isHeadEditor && (int) $myPerson->id === (int) $person->id;
 
@@ -1538,7 +1599,7 @@ class FamilyPersonController extends commonController
             'business_intro', 'services', 'seo_keywords', 'shakh',
             'work_type', 'retired_title', 'retired_description',
             'study_level', 'study_institute', 'study_course', 'study_year',
-            'education', 'blood_type',
+            'education', 'blood_type', 'grandfather_name',
             'dob', 'age', 'relationship_id',
             'address_country_id', 'address_state_id', 'address_city_id', 'address_pincode',
             'company_country_id', 'company_state_id', 'company_city_id', 'company_pincode',
@@ -1551,6 +1612,10 @@ class FamilyPersonController extends commonController
                 if ($editingOwnHeadRecord && in_array($field, $headLockedFields)) {
                     continue;
                 }
+                // email: only the person themselves or an admin may change it
+                if ($field === 'email' && !$isAdmin && (int) $myPerson->id !== (int) $person->id) {
+                    continue;
+                }
                 $personData[$field] = $this->blankToNull($request->$field);
             }
         }
@@ -1561,11 +1626,19 @@ class FamilyPersonController extends commonController
             unset($personData['shakh_id'], $personData['shakh']);
         }
 
-        if ($request->hasAny(['first_name', 'last_name', 'surname']) && !$editingOwnHeadRecord) {
-            $personData['full_name'] = trim(
-                ($personData['first_name'] ?? $person->first_name ?? '') . ' ' .
-                ($personData['last_name'] ?? $person->last_name ?? '') . ' ' .
-                ($personData['surname'] ?? $person->surname ?? '')
+        // grandfather_name is men-only
+        $finalGender = $personData['gender'] ?? $person->gender ?? null;
+        if (mb_strtolower((string) $finalGender) !== 'male' && array_key_exists('grandfather_name', $personData)) {
+            $personData['grandfather_name'] = null;
+        }
+
+        if ($request->hasAny(['first_name', 'last_name', 'surname', 'grandfather_name', 'gender']) && !$editingOwnHeadRecord) {
+            $personData['full_name'] = $this->buildFullName(
+                $personData['first_name'] ?? $person->first_name ?? '',
+                $personData['last_name'] ?? $person->last_name ?? '',
+                $personData['grandfather_name'] ?? $person->grandfather_name ?? '',
+                $personData['surname'] ?? $person->surname ?? '',
+                $personData['gender'] ?? $person->gender ?? null
             );
         }
 

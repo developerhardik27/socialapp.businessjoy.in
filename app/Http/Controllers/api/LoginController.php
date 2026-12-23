@@ -351,6 +351,16 @@ class LoginController extends Controller
             ], 200);
         }
 
+        // Multi-device accounts share one token across phones — a logout on one
+        // phone must not invalidate the token for the others.
+        $multiDeviceEmails = array_filter(array_map('trim', explode(',', strtolower((string) env('API_MULTI_DEVICE_EMAILS', '')))));
+        if (in_array(strtolower($user->email), $multiDeviceEmails, true)) {
+            return response()->json([
+                'status' => 200,
+                'message' => 'Logged out successfully'
+            ], 200);
+        }
+
         // Determine which token to revoke
         $updateField = $user->super_api_token === $token ? 'super_api_token' : 'api_token';
 

@@ -98,6 +98,14 @@ class MemberController extends commonController
              if ($this->rp['societymodule']['member']['alldata'] != 1) {
                 $members = $members->where('members.created_by', $this->userId);
             }
+            // Review-account sample family stays invisible to real members;
+            // the review account sees only its own family.
+            $reviewPersonIds = $this->reviewFamilyPersonIds();
+            if ($this->isReviewAccountUser()) {
+                $members->whereIn('members.family_person_id', $reviewPersonIds);
+            } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
+                $members->whereNotIn('members.family_person_id', $reviewPersonIds);
+            }
             $members = $members->get()->each(function ($member) {
                 $member->image_url = $member->img ? url('uploads/' . $member->img) : null;
                 $this->resolveMemberShakh($member);
@@ -175,7 +183,7 @@ class MemberController extends commonController
                 'first_name'                       => $request->first_name ?? null,
                 'last_name'                        => $request->last_name ?? null,
                 'surname'                          => $request->surname ?? null,
-                'full_name'                        => trim(($request->first_name ?? '') . ' ' . ($request->last_name ?? '') . ' ' . ($request->surname ?? '')),
+                'full_name'                        => null,
                 'dob'                              => !empty($request->dob) ? $request->dob : null,
                 'age'                              => !empty($request->age) ? $request->age : null,
                 'email'                            => $request->email ?? null,
@@ -210,7 +218,8 @@ class MemberController extends commonController
 
             // new optional fields: keep existing values when not supplied
             foreach (['work_type', 'retired_title', 'retired_description', 'study_level',
-                      'study_institute', 'study_course', 'study_year', 'education', 'blood_type'] as $field) {
+                      'study_institute', 'study_course', 'study_year', 'education', 'blood_type',
+                      'grandfather_name'] as $field) {
                 if ($request->has($field)) {
                     $personData[$field] = $this->blankToNull($request->$field);
                 }
@@ -223,6 +232,21 @@ class MemberController extends commonController
             $familyperson = $this->familyPersonModel::find($request->family_person_id);
 
             if ($familyperson) {
+
+                // grandfather_name is men-only
+                if (mb_strtolower((string) ($personData['gender'] ?? $familyperson->gender)) !== 'male'
+                    && array_key_exists('grandfather_name', $personData)) {
+                    $personData['grandfather_name'] = null;
+                }
+
+                // full name: men get first + father(last_name) + grandfather + surname
+                $personData['full_name'] = implode(' ', array_filter([
+                    $personData['first_name'] ?? $familyperson->first_name,
+                    $personData['last_name'] ?? $familyperson->last_name,
+                    mb_strtolower((string) ($personData['gender'] ?? $familyperson->gender)) === 'male'
+                        ? ($personData['grandfather_name'] ?? $familyperson->grandfather_name) : null,
+                    $personData['surname'] ?? $familyperson->surname,
+                ]));
 
                 // Admin-provided member_id (manual assignment / correction; ignored for non-admins)
                 $manualMemberId = trim((string) ($request->member_id ?? ''));

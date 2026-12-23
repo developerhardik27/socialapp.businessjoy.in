@@ -251,6 +251,10 @@
                             <input type="text" class="form-control f-last_name" name="famliypersons[${i}][last_name]" placeholder="Last Name" />
                         </div>
                         <div class="col-sm-4 mb-2">
+                            <label class="form-label">Grandfather's Name:</label>
+                            <input type="text" class="form-control f-grandfather_name" name="famliypersons[${i}][grandfather_name]" placeholder="Grandfather's Name" />
+                        </div>
+                        <div class="col-sm-4 mb-2">
                             <label class="form-label">Surname:</label>
                             <input type="text" class="form-control f-surname" name="famliypersons[${i}][surname]" placeholder="Surname" />
                         </div>
@@ -521,6 +525,7 @@
                     card.find('.person-id-input').val(person.id);
                     card.find('.f-first_name').val(person.first_name);
                     card.find('.f-last_name').val(person.last_name);
+                    card.find('.f-grandfather_name').val(person.grandfather_name);
                     card.find('.f-surname').val(person.surname);
                     card.find('.f-dob').val(person.dob ? String(person.dob).split('T')[0] : '');
                     card.find('.f-age').val(person.age);

@@ -315,7 +315,16 @@ class DonorController extends commonController
     }
     public function persons(Request $request)
     {
-        $persons = $this->familyPersonModel::with('shakhMaster')->where('is_deleted', 0)->get();
+        // Review (Play Store test) accounts: real members must not see the
+        // sample family; the review account sees only the sample family.
+        $reviewPersonIds = $this->reviewFamilyPersonIds();
+        $personsQuery = $this->familyPersonModel::with('shakhMaster')->where('is_deleted', 0);
+        if ($this->isReviewAccountUser()) {
+            $personsQuery->whereIn('id', $reviewPersonIds);
+        } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
+            $personsQuery->whereNotIn('id', $reviewPersonIds);
+        }
+        $persons = $personsQuery->get();
 
         $userImages = User::whereIn('family_person_id', $persons->pluck('id'))
             ->where('is_deleted', 0)
