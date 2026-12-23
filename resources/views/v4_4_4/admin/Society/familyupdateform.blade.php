@@ -291,6 +291,20 @@
                             </select>
                         </div>
                         <div class="col-sm-4 mb-2">
+                            <label class="form-label">Blood Type:</label>
+                            <select class="form-control f-blood_type" name="famliypersons[${i}][blood_type]">
+                                <option value="" selected>Select Blood Type</option>
+                                <option value="A+">A+</option>
+                                <option value="A-">A-</option>
+                                <option value="B+">B+</option>
+                                <option value="B-">B-</option>
+                                <option value="AB+">AB+</option>
+                                <option value="AB-">AB-</option>
+                                <option value="O+">O+</option>
+                                <option value="O-">O-</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-4 mb-2">
                             <label class="form-label">Email:</label><span style="color:red;"> *</span>
                             <input type="email" class="form-control f-email" name="famliypersons[${i}][email]" placeholder="Email" required />
                         </div>
@@ -442,6 +456,7 @@
                                 <option value="" disabled selected>Select Work Type</option>
                                 <option value="job">Job</option>
                                 <option value="business">Business</option>
+                                <option value="farmer">Farmer</option>
                                 <option value="homemaker">Homemaker</option>
                                 <option value="retired">Retired</option>
                                 <option value="student">Student</option>
@@ -531,6 +546,7 @@
                     card.find('.f-age').val(person.age);
                     card.find('.f-gender').val(person.gender);
                     card.find('.f-marital_status').val(person.marital_status);
+                    card.find('.f-blood_type').val(person.blood_type);
                     card.find('.f-email').val(person.email);
                     card.find('.f-mobile').val(person.mobile);
                     card.find('.relation-select').val(person.relationship_id);

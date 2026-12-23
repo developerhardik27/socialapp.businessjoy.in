@@ -40,6 +40,7 @@
                         *</span>
                     <input type="number" class="form-control" name="amount" id="amount" min="0"
                         step="0.01" placeholder="Amount" required />
+                    <small id="amount-max-hint" style="color:#4F5B57;display:none;"></small>
                     <span class="error-msg" id="error-amount" style="color: red"></span>
                 </div>
                 <div class="col-sm-6 mb-2">
@@ -103,9 +104,19 @@
                     if (response.status == 200 && response.types) {
                         $.each(response.types, function(key, atype) {
                             $('#type').append(
-                                `<option value="${atype.name}">${atype.name}</option>`);
+                                `<option value="${atype.name}" data-max="${atype.max_amount || ''}">${atype.name}</option>`);
                         });
                     }
+                }
+            });
+
+            // show the selected type's limit under the amount field
+            $('#type').on('change', function() {
+                var max = $(this).find(':selected').data('max');
+                if (max) {
+                    $('#amount-max-hint').text('Maximum allowed: ' + max).show();
+                } else {
+                    $('#amount-max-hint').hide();
                 }
             });
 
@@ -114,6 +125,15 @@
                 event.preventDefault();
                 loadershow();
                 $('.error-msg').text('');
+
+                // client-side max_amount check (server rejects too)
+                var typeMax = $('#type').find(':selected').data('max');
+                var amount = parseFloat($('#amount').val());
+                if (typeMax && !isNaN(amount) && amount > parseFloat(typeMax)) {
+                    loaderhide();
+                    $('#error-amount').text('Amount exceeds the maximum limit of ' + typeMax + ' for this application type.');
+                    return;
+                }
 
                 var formData = new FormData(this);
                 formData.append('token', "{{ session()->get('api_token') }}");

@@ -66,6 +66,11 @@
                         placeholder="Last Name" />
                 </div>
                 <div class="col-sm-4 mb-2">
+                    <label class="form-label">Grandfather's Name:</label>
+                    <input type="text" class="form-control" name="grandfather_name" id="grandfather_name"
+                        placeholder="Grandfather's Name" />
+                </div>
+                <div class="col-sm-4 mb-2">
                     <label class="form-label">Surname:</label>
                     <input type="text" class="form-control" name="surname" id="surname" placeholder="Surname" />
                 </div>
@@ -95,6 +100,20 @@
                         <option value="Married">Married</option>
                         <option value="Widowed">Widowed</option>
                         <option value="Divorced">Divorced</option>
+                    </select>
+                </div>
+                <div class="col-sm-4 mb-2">
+                    <label class="form-label">Blood Type:</label>
+                    <select class="form-control" name="blood_type" id="blood_type">
+                        <option value="" selected>Select Blood Type</option>
+                        <option value="A+">A+</option>
+                        <option value="A-">A-</option>
+                        <option value="B+">B+</option>
+                        <option value="B-">B-</option>
+                        <option value="AB+">AB+</option>
+                        <option value="AB-">AB-</option>
+                        <option value="O+">O+</option>
+                        <option value="O-">O-</option>
                     </select>
                 </div>
                 <div class="col-sm-4 mb-2">
@@ -243,6 +262,7 @@
                         <option value="" disabled selected>Select Work Type</option>
                         <option value="job">Job</option>
                         <option value="business">Business</option>
+                        <option value="farmer">Farmer</option>
                         <option value="homemaker">Homemaker</option>
                         <option value="retired">Retired</option>
                         <option value="student">Student</option>
@@ -549,7 +569,9 @@
                             $('#education').val(memberData.education);
                             $('#first_name').val(memberData.first_name);
                             $('#last_name').val(memberData.last_name);
+                            $('#grandfather_name').val(memberData.grandfather_name);
                             $('#surname').val(memberData.surname);
+                            $('#blood_type').val(memberData.blood_type);
                             $('#dob').val(memberData.dob ? String(memberData.dob).split('T')[0] :
                                 '');
                             $('#age').val(memberData.age);

@@ -46,6 +46,7 @@
             <tr>
                 <th>Id</th>
                 <th>Donation Type</th>
+                <th>Category</th>
                 <th>Created At</th>
                 <th>View</th>
                 <th>Action</th>
@@ -123,6 +124,16 @@
                             orderable: true,
                             searchable: true,
                             defaultContent: '-'
+                        },
+                        {
+                            data: 'category',
+                            name: 'category',
+                            orderable: true,
+                            searchable: true,
+                            defaultContent: 'regular',
+                            render: function(data) {
+                                return data ? data.charAt(0).toUpperCase() + data.slice(1) : 'Regular';
+                            }
                         },
                         {
                             data: 'created_at',

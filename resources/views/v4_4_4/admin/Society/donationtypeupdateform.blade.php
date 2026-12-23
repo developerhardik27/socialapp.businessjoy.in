@@ -24,6 +24,14 @@
                         placeholder="Enter Donation Type Name" required />
                     <span class="error-msg" id="error-name" style="color: red"></span>
                 </div>
+                <div class="col-sm-6 mb-2">
+                    <label class="form-label" for="category">Category:</label>
+                    <select class="form-control" name="category" id="category">
+                        <option value="regular" selected>Regular</option>
+                        <option value="jamanvar">Jamanvar</option>
+                    </select>
+                    <span class="error-msg" id="error-category" style="color: red"></span>
+                </div>
                 <div class="col-sm-12">
                     <button type="reset" id="resetbtn" data-toggle="tooltip" data-placement="bottom"
                         data-original-title="Cancel" class="btn iq-bg-danger float-right">Cancel</button>
@@ -64,6 +72,7 @@
                         if (response.status == 200 && (response.data || response.donestiontype)) {
                             var data = response.data || response.donestiontype;
                             $('#name').val(data.name);
+                            $('#category').val(data.category || 'regular');
                         } else {
                             Toast.fire({
                                 icon: "error",

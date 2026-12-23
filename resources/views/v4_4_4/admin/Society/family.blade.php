@@ -294,7 +294,7 @@
                                     </tr>
                                     <tr>
                                         <th>Full Name</th>
-                                        <td>${person.full_name || ((person.first_name || '') + ' ' + (person.last_name || '') + ' ' + (person.surname || '')).trim() || '-'}</td>
+                                        <td>${person.full_name || ([person.first_name, person.last_name, (person.gender || '').toLowerCase() === 'male' ? person.grandfather_name : '', person.surname].filter(Boolean).join(' ')) || '-'}</td>
                                     </tr>
                                     <tr>
                                         <th>Email</th>
@@ -307,6 +307,14 @@
                                     <tr>
                                         <th>Gender</th>
                                         <td>${person.gender || '-'}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Grandfather's Name</th>
+                                        <td>${person.grandfather_name || '-'}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Blood Type</th>
+                                        <td>${person.blood_type || '-'}</td>
                                     </tr>
                                     <tr>
                                         <th>DOB</th>
