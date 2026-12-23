@@ -59,15 +59,10 @@ class KarobarimeetingController extends commonController
     }
     public function index(Request $request)
     {
-        if ($this->rp['societymodule']['karobarimeeting']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can view all meetings
         $meetings = $this->karobarimeetingModel::where('karobari_meetings.is_deleted', 0)->leftJoin($this->masterdbname.'.country as address_country', 'address_country.id', '=', 'karobari_meetings.country_id')
          ->leftJoin($this->masterdbname.'.state as address_state', 'address_state.id', '=', 'karobari_meetings.state_id')
         ->leftJoin($this->masterdbname.'.city as address_city', 'address_city.id', '=', 'karobari_meetings.city_id');
-        if ($this->rp['societymodule']['karobarimeeting']['alldata'] != 1) {
-            $meetings = $meetings->where('karobari_meetings.created_by', $this->userId);
-        }
 
         $meetings = $meetings->select('karobari_meetings.*',
             'address_country.country_name as address_country_name',
@@ -142,9 +137,7 @@ class KarobarimeetingController extends commonController
     
     public function show(Request $request, $id)
     {
-        if ($this->rp['societymodule']['karobarimeeting']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can view a meeting
         $meeting = $this->karobarimeetingModel::where('karobari_meetings.id', $id)->where('karobari_meetings.is_deleted', 0)
             ->leftJoin($this->masterdbname.'.country as address_country', 'address_country.id', '=', 'karobari_meetings.country_id')
             ->leftJoin($this->masterdbname.'.state as address_state', 'address_state.id', '=', 'karobari_meetings.state_id')
@@ -338,10 +331,8 @@ class KarobarimeetingController extends commonController
     
     public function showAttendance(Request $request, $meetingId)
     {
-        if ($this->rp['societymodule']['karobarimeeting']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-        
+        // any logged-in member can view attendance
+
         $attendance = $this->karobari_meetings_attendanceModel::where('karobari_meeting_id', $meetingId)
             ->where('karobari_meetings_attendance.is_deleted', 0)
             ->leftJoin('family_person', 'family_person.id', '=', 'karobari_meetings_attendance.family_person_id')
@@ -488,9 +479,7 @@ class KarobarimeetingController extends commonController
     
     public function attendanceIndex(Request $request)
     {
-        if ($this->rp['societymodule']['karobarimeeting']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
+        // any logged-in member can view attendance
         $attendance = $this->karobari_meetings_attendanceModel::where('karobari_meetings_attendance.is_deleted', 0)
             ->leftJoin('karobari_meetings', 'karobari_meetings.id', '=', 'karobari_meetings_attendance.karobari_meeting_id')
             ->select(
@@ -572,10 +561,8 @@ class KarobarimeetingController extends commonController
 
     public function loadkarobarimember(Request $request)
     {
-        if ($this->rp['societymodule']['karobarimeeting']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-        
+        // any logged-in member can view karobari members
+
         // Get all karobari members who are not deleted
         $karobariMembers = $this->karobarimemberModel::where('kraobari_member.is_deleted', 0)
             ->leftJoin('family_person', 'family_person.id', '=', 'kraobari_member.familyPersonId')
@@ -623,10 +610,8 @@ class KarobarimeetingController extends commonController
     
     public function loadmettings(Request $request)
     {
-        if ($this->rp['societymodule']['karobarimeeting']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-        
+        // any logged-in member can view meetings
+
         // Get all meetings for settings (dropdown or selection)
         $meetings = $this->karobarimeetingModel::where('karobari_meetings.is_deleted', 0)
             ->leftJoin($this->masterdbname . '.country as address_country', 'address_country.id', '=', 'karobari_meetings.country_id')

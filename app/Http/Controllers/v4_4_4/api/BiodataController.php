@@ -45,19 +45,11 @@ class BiodataController extends commonController
     }
     public function index(Request $request)
     {
-        if ($this->rp['societymodule']['familymembers']['view'] != 1) {
-            return $this->successresponse(500, 'message', 'You are Unauthorized');
-        }
-
+        // any logged-in member can view all biodata
         $biodata = $this->biodataModel::leftJoin('family_person', 'biodata.familyPersonId', '=', 'family_person.id')
             ->where('biodata.is_deleted', 0)
-            ->select('biodata.*', 'family_person.first_name as familyPersonName');
-
-        if ($this->rp['societymodule']['familymembers']['alldata'] != 1) {
-            $biodata = $biodata->where('biodata.created_by', $this->userId);
-        }
-
-        $biodata = $biodata->get();
+            ->select('biodata.*', 'family_person.first_name as familyPersonName')
+            ->get();
 
         if ($biodata->isEmpty()) {
             return DataTables::of($biodata)

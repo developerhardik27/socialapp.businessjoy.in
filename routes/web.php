@@ -53,6 +53,11 @@ Route::get('/privacyandpolicies', function () {
     return view('privacypolicy');
 })->name('privacypolicy')->withoutMiddleware([CheckSession::class]);
 
+// Sokhda app privacy policy - public standalone page (Google Play requirement)
+Route::get('/sokhda-privacy-policy', function () {
+    return response()->file(resource_path('pages/sokhda-privacy-policy.html'));
+})->name('sokhda.privacypolicy')->withoutMiddleware([CheckSession::class]);
+
 Route::get('/termsandconditions', function () {
     return view('termsandconditions');
 })->name('termsandconditions')->withoutMiddleware([CheckSession::class]);
