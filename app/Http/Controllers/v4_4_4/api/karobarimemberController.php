@@ -221,6 +221,15 @@ class karobarimemberController extends commonController
             })
             ->whereIn('family_person.family_id', $eligibleFamilyIds)
             ->where('family_person.is_deleted', 0)
+            // review-account sample family stays invisible to real members;
+            // the review account sees only its own family
+            ->when($this->isReviewAccountUser(), function ($q) {
+                $q->whereIn('family_person.id', $this->reviewFamilyPersonIds());
+            })
+            ->when(!$this->isReviewAccountUser() && !$this->isModeratorOrAdmin()
+                && !empty($this->reviewFamilyPersonIds()), function ($q) {
+                $q->whereNotIn('family_person.id', $this->reviewFamilyPersonIds());
+            })
             ->select(
                 'family_person.*',
                 'fp_user.img',
