@@ -573,8 +573,15 @@ class KarobarimeetingController extends commonController
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
 
+        // review-account sample family stays invisible to real members
+        $reviewPersonIds = $this->reviewFamilyPersonIds();
+
         // Get all karobari members who are not deleted
         $karobariMembers = $this->karobarimemberModel::where('kraobari_member.is_deleted', 0)
+            ->when(!empty($reviewPersonIds) && !$this->isReviewAccountUser() && !$this->isModeratorOrAdmin(),
+                function ($q) use ($reviewPersonIds) {
+                    $q->whereNotIn('kraobari_member.familyPersonId', $reviewPersonIds);
+                })
             ->leftJoin('family_person', 'family_person.id', '=', 'kraobari_member.familyPersonId')
             ->leftJoin('members', 'members.id', '=', 'kraobari_member.memberId')
             ->leftJoin('business_sub_category as bsc', 'bsc.id', '=', 'family_person.business_subcategory')
@@ -593,6 +600,8 @@ class KarobarimeetingController extends commonController
                 'kraobari_member.*',
                 'family_person.full_name',
                 'family_person.grandfather_name',
+                'family_person.blood_type',
+                'family_person.willing_to_donate',
                 'family_person.email',
                 'fp_user.img',
                 'members.lifetime_member_no',

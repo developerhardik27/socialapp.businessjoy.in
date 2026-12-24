@@ -97,7 +97,8 @@ class PolicieController extends commonController
     }
     public function store(Request $request)
     {
-        if ($this->rp['societymodule']['policy']['add'] != 1) {
+        // moderators may add policies even without the rp flag
+        if ($this->rp['societymodule']['policy']['add'] != 1 && !$this->canModerate()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $validator = Validator::make($request->all(), [
@@ -174,7 +175,7 @@ class PolicieController extends commonController
     
     public function edit(Request $request, $id)
     {
-        if ($this->rp['societymodule']['policy']['edit'] != 1) {
+        if ($this->rp['societymodule']['policy']['edit'] != 1 && !$this->canModerate()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $policy = $this->policieModel::find($id);
@@ -186,7 +187,7 @@ class PolicieController extends commonController
     
     public function update(Request $request, $id)
     {
-        if ($this->rp['societymodule']['policy']['edit'] != 1) {
+        if ($this->rp['societymodule']['policy']['edit'] != 1 && !$this->canModerate()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         
@@ -256,7 +257,9 @@ class PolicieController extends commonController
     
     public function destroy(Request $request, $id)
     {
-        if ($this->rp['societymodule']['policy']['delete'] != 1) {
+        // delete stays with karobari members and admins
+        if ($this->rp['societymodule']['policy']['delete'] != 1
+            && !$this->isKarobariMember() && !$this->isAppAdmin()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $policy = $this->policieModel::find($id);

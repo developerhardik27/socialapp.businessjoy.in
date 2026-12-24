@@ -94,6 +94,15 @@ class DonorController extends commonController
             });
         }
 
+        // review-account sample data stays invisible to real members;
+        // the review account sees only its own
+        $reviewPersonIds = $this->reviewFamilyPersonIds();
+        if ($this->isReviewAccountUser()) {
+            $donors = $donors->whereIn('donor.familyPersonId', $reviewPersonIds);
+        } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
+            $donors = $donors->whereNotIn('donor.familyPersonId', $reviewPersonIds);
+        }
+
         if ($request->filled('category')) {
             $donors = $donors->where('donor.category', $request->category);
         }

@@ -117,6 +117,14 @@
                     </select>
                 </div>
                 <div class="col-sm-4 mb-2">
+                    <label class="form-label">Willing to Donate:</label>
+                    <select class="form-control" name="willing_to_donate" id="willing_to_donate">
+                        <option value="" selected>Not set</option>
+                        <option value="1">Yes</option>
+                        <option value="0">No</option>
+                    </select>
+                </div>
+                <div class="col-sm-4 mb-2">
                     <label class="form-label">Email:</label>
                     <input type="email" class="form-control" name="email" id="email" placeholder="Email" />
                 </div>
@@ -261,7 +269,7 @@
                     <select class="form-control" name="work_type" id="work_type">
                         <option value="" disabled selected>Select Work Type</option>
                         <option value="job">Job</option>
-                        <option value="business">Business</option>
+                        <option value="business">Business / Professional</option>
                         <option value="farmer">Farmer</option>
                         <option value="homemaker">Homemaker</option>
                         <option value="retired">Retired</option>
@@ -572,6 +580,7 @@
                             $('#grandfather_name').val(memberData.grandfather_name);
                             $('#surname').val(memberData.surname);
                             $('#blood_type').val(memberData.blood_type);
+                            $('#willing_to_donate').val(memberData.willing_to_donate === null || memberData.willing_to_donate === undefined ? '' : String(memberData.willing_to_donate));
                             $('#dob').val(memberData.dob ? String(memberData.dob).split('T')[0] :
                                 '');
                             $('#age').val(memberData.age);

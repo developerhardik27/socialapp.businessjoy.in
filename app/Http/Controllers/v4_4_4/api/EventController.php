@@ -171,8 +171,9 @@ class EventController extends commonController
     }
     public function store(Request $request)
     {
-        // moderators (can_moderate) may create events even without the rp flag
-        if ($this->rp['societymodule']['event']['add'] != 1 && !$this->canModerate()) {
+        // moderators and karobari members may create events even without the rp flag
+        if ($this->rp['societymodule']['event']['add'] != 1
+            && !$this->canModerate() && !$this->isKarobariMember()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
 
@@ -358,7 +359,8 @@ class EventController extends commonController
     
     public function edit($id)
     {
-        if ($this->rp['societymodule']['event']['edit'] != 1) {
+        if ($this->rp['societymodule']['event']['edit'] != 1
+            && !$this->canModerate() && !$this->isKarobariMember()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         
@@ -367,13 +369,20 @@ class EventController extends commonController
         if(!$event){
             return $this->errorresponse(404, 'message', 'No such event found!');
         }
+
+        // admins and moderators may load any event; others only their own
+        if (!$this->isAppAdmin() && !$this->canModerate() && $event->created_by != $this->userId) {
+            return $this->successresponse(403, 'message', 'You are Unauthorized');
+        }
         
         return $this->successresponse(200, 'data', $event);
     }
     
     public function update(Request $request, $id)
     {
-        if ($this->rp['societymodule']['event']['edit'] != 1) {
+        // moderators and karobari members may reach the owner-check below
+        if ($this->rp['societymodule']['event']['edit'] != 1
+            && !$this->canModerate() && !$this->isKarobariMember()) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         
@@ -404,8 +413,8 @@ class EventController extends commonController
             return $this->errorresponse(404, 'message', 'No such event found!');
         }
 
-        // non-admins (including moderators) may edit only their own events
-        if (!$this->isAppAdmin() && $event->created_by != $this->userId) {
+        // admins and moderators may edit any event; everyone else only their own
+        if (!$this->isAppAdmin() && !$this->canModerate() && $event->created_by != $this->userId) {
             return $this->successresponse(403, 'message', 'You are Unauthorized');
         }
         

@@ -58,6 +58,16 @@ class ApplicationController extends commonController
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $applications = $this->applicationModel::where('is_deleted', 0);
+
+        // review-account sample data stays invisible to real members;
+        // the review account sees only its own applications
+        $reviewPersonIds = $this->reviewFamilyPersonIds();
+        if ($this->isReviewAccountUser()) {
+            $applications->whereIn('applications.familyPersonId', $reviewPersonIds);
+        } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
+            $applications->whereNotIn('applications.familyPersonId', $reviewPersonIds);
+        }
+
         if ($this->rp['societymodule']['application']['alldata'] != 1) {
             // non-admins never see other families' Medical/Education applications
             $myFamilyId = $this->requesterFamilyId();
@@ -107,7 +117,16 @@ class ApplicationController extends commonController
     }
     public function store(Request $request)
     {
-        if ($this->rp['societymodule']['application']['add'] != 1) {
+        // Every logged-in member may apply for a person in their own family;
+        // the rp add flag is only needed to apply for other families.
+        $canAdd = ($this->rp['societymodule']['application']['add'] ?? 0) == 1
+            || $this->isModeratorOrAdmin();
+        if (!$canAdd && $request->familyPersonId) {
+            $targetFamilyId = $this->familyPersonModel::where('id', $request->familyPersonId)
+                ->value('family_id');
+            $canAdd = $targetFamilyId && $targetFamilyId == $this->requesterFamilyId();
+        }
+        if (!$canAdd) {
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $validator = Validator::make($request->all(), [

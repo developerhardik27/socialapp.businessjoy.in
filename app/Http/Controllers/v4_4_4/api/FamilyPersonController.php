@@ -363,7 +363,7 @@ class FamilyPersonController extends commonController
             'shakh', 'shakh_id',
             'work_type', 'retired_title', 'retired_description',
             'study_level', 'study_institute', 'study_course', 'study_year',
-            'education', 'blood_type', 'grandfather_name',
+            'education', 'blood_type', 'grandfather_name', 'willing_to_donate',
         ];
     }
 
@@ -457,6 +457,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.education'             => 'nullable|string|max:255',
             'famliypersons.*.blood_type'            => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
             'famliypersons.*.grandfather_name'      => 'nullable|string|max:255',
+            'famliypersons.*.willing_to_donate'     => 'nullable|in:0,1',
             'famliypersons.*.img'                   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'famliypersons.required'                        => 'Family persons are required',
@@ -561,7 +562,7 @@ class FamilyPersonController extends commonController
                 'business_intro', 'services', 'seo_keywords', 'shakh',
                 'work_type', 'retired_title', 'retired_description',
                 'study_level', 'study_institute', 'study_course', 'study_year',
-                'education', 'blood_type', 'grandfather_name',
+                'education', 'blood_type', 'grandfather_name', 'willing_to_donate',
             ];
             $intFields = [
                 'dob', 'age',
@@ -582,6 +583,12 @@ class FamilyPersonController extends commonController
                 ];
 
                 foreach (array_merge($stringFields, $intFields) as $field) {
+                    // willing_to_donate: keep saved value when the field is
+                    // not in the request; only an explicitly sent empty/null
+                    // clears it (array_key_exists, not ??)
+                    if ($field === 'willing_to_donate' && !array_key_exists($field, $familyPerson)) {
+                        continue;
+                    }
                     $personData[$field] = $this->blankToNull($familyPerson[$field] ?? null);
                 }
 
@@ -689,10 +696,20 @@ class FamilyPersonController extends commonController
             $days[] = 29;
         }
 
-        $persons = $this->familyPersonModel::where('is_deleted', 0)
+        $personsQuery = $this->familyPersonModel::where('is_deleted', 0)
             ->whereNotNull('dob')
             ->whereMonth('dob', $month)
-            ->whereIn(\DB::raw('DAY(dob)'), $days)
+            ->whereIn(\DB::raw('DAY(dob)'), $days);
+
+        // review-account family birthdays stay invisible to real members
+        $reviewPersonIds = $this->reviewFamilyPersonIds();
+        if ($this->isReviewAccountUser()) {
+            $personsQuery->whereIn('id', $reviewPersonIds);
+        } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
+            $personsQuery->whereNotIn('id', $reviewPersonIds);
+        }
+
+        $persons = $personsQuery
             ->select('id', 'family_id', 'full_name', 'mobile')
             ->get();
 
@@ -1168,6 +1185,7 @@ class FamilyPersonController extends commonController
             'famliypersons.*.education'             => 'nullable|string|max:255',
             'famliypersons.*.blood_type'            => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
             'famliypersons.*.grandfather_name'      => 'nullable|string|max:255',
+            'famliypersons.*.willing_to_donate'     => 'nullable|in:0,1',
             'famliypersons.*.img'                   => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ], [
             'family_id.required'                            => 'Family id is required',
@@ -1312,7 +1330,7 @@ class FamilyPersonController extends commonController
                 'business_intro', 'services', 'seo_keywords', 'shakh',
                 'work_type', 'retired_title', 'retired_description',
                 'study_level', 'study_institute', 'study_course', 'study_year',
-                'education', 'blood_type', 'grandfather_name',
+                'education', 'blood_type', 'grandfather_name', 'willing_to_donate',
             ];
             $intFields = [
                 'dob', 'age',
@@ -1337,6 +1355,12 @@ class FamilyPersonController extends commonController
                 ];
 
                 foreach (array_merge($stringFields, $intFields) as $field) {
+                    // willing_to_donate: keep saved value when the field is
+                    // not in the request; only an explicitly sent empty/null
+                    // clears it (array_key_exists, not ??)
+                    if ($field === 'willing_to_donate' && !array_key_exists($field, $familyPerson)) {
+                        continue;
+                    }
                     $personData[$field] = $this->blankToNull($familyPerson[$field] ?? null);
                 }
 
@@ -1433,7 +1457,10 @@ class FamilyPersonController extends commonController
 
                     if ($existingMember) {
                         $existingMember->update($memberData);
-                    } elseif ($isMain) {
+                    } elseif ($isMain || $lifetimeNo !== null || $receiptNo !== null) {
+                        // create the members row whenever the person is the head
+                        // or the admin supplied member numbers
+                        $memberData['is_deleted'] = 0;
                         $memberData['created_by'] = $this->userId;
                         $this->memberModel::create($memberData);
                     }
@@ -1517,11 +1544,11 @@ class FamilyPersonController extends commonController
      * PUT updatefamilyperson/{family_person_id}
      * Update a single family person. Rules:
      *  - admin: can edit anyone, all fields
-     *  - family head (main_family_member=1): can edit all members of own
-     *    family; on their OWN record these fields are locked: member_id,
-     *    first_name, last_name, surname, relationship_id, shakh_id, gender,
-     *    dob, age
-     *  - normal member: can edit anyone in own family except the head
+     *  - any member (incl. the head): can edit everyone in their own family
+     *  - on a head's record these fields are admin-only: member_id,
+     *    first_name, last_name, grandfather_name, surname, relationship_id,
+     *    shakh_id, gender, dob, age
+     *  - email: only the person themselves or an admin can change it
      *  - member_id / lifetime_member_no / receipt_number: admin only
      */
     public function updateFamilyPerson(Request $request, $family_person_id)
@@ -1540,17 +1567,8 @@ class FamilyPersonController extends commonController
         $myFpId = User::where('id', $this->userId)->value('family_person_id');
         $myPerson = $myFpId ? $this->familyPersonModel::find($myFpId) : null;
 
-        $isHeadEditor = false;
         if (!$isAdmin) {
             if (!$myPerson || (int) $myPerson->family_id !== (int) $person->family_id) {
-                return $this->successresponse(500, 'message', 'You are Unauthorized');
-            }
-
-            $isHeadEditor = (int) $myPerson->main_family_member === 1;
-            $targetIsHead = (int) $person->main_family_member === 1;
-
-            // normal member cannot edit the family head
-            if (!$isHeadEditor && $targetIsHead) {
                 return $this->successresponse(500, 'message', 'You are Unauthorized');
             }
         }
@@ -1576,6 +1594,7 @@ class FamilyPersonController extends commonController
             'education'           => 'nullable|string|max:255',
             'blood_type'          => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
             'grandfather_name'    => 'nullable|string|max:255',
+            'willing_to_donate'   => 'nullable|in:0,1',
             'img'                 => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
         ]);
 
@@ -1589,7 +1608,9 @@ class FamilyPersonController extends commonController
             'relationship_id', 'shakh_id', 'gender', 'dob', 'age',
             'grandfather_name',
         ];
-        $editingOwnHeadRecord = !$isAdmin && $isHeadEditor && (int) $myPerson->id === (int) $person->id;
+        // On a head's record the locked fields are admin-only, no matter
+        // which family member is doing the edit.
+        $editingOwnHeadRecord = !$isAdmin && (int) $person->main_family_member === 1;
 
         $fields = [
             'first_name', 'last_name', 'surname', 'email', 'mobile',
@@ -1599,7 +1620,7 @@ class FamilyPersonController extends commonController
             'business_intro', 'services', 'seo_keywords', 'shakh',
             'work_type', 'retired_title', 'retired_description',
             'study_level', 'study_institute', 'study_course', 'study_year',
-            'education', 'blood_type', 'grandfather_name',
+            'education', 'blood_type', 'grandfather_name', 'willing_to_donate',
             'dob', 'age', 'relationship_id',
             'address_country_id', 'address_state_id', 'address_city_id', 'address_pincode',
             'company_country_id', 'company_state_id', 'company_city_id', 'company_pincode',
@@ -1608,7 +1629,13 @@ class FamilyPersonController extends commonController
 
         $personData = ['updated_by' => $this->userId];
         foreach ($fields as $field) {
-            if ($request->has($field)) {
+            // willing_to_donate: absent = keep saved value; sent empty/null =
+            // clear it. array_key_exists catches an explicit JSON null that
+            // $request->has() would skip.
+            $present = $field === 'willing_to_donate'
+                ? array_key_exists($field, $request->all())
+                : $request->has($field);
+            if ($present) {
                 if ($editingOwnHeadRecord && in_array($field, $headLockedFields)) {
                     continue;
                 }
@@ -1658,29 +1685,40 @@ class FamilyPersonController extends commonController
             }
 
             $memberRow = $this->memberModel::where('family_person_id', $person->id)->first();
+            $memberUpdate = ['updated_by' => $this->userId];
+            $excludeId = $memberRow->id ?? 0;
+            if ($request->has('lifetime_member_no')) {
+                $lifetimeNo = $this->blankToNull($request->lifetime_member_no);
+                if ($lifetimeNo !== null &&
+                    $this->memberModel::where('lifetime_member_no', $lifetimeNo)
+                        ->where('is_deleted', 0)
+                        ->where('id', '!=', $excludeId)->exists()) {
+                    return $this->successresponse(422, 'message', 'Lifetime member number already exists');
+                }
+                $memberUpdate['lifetime_member_no'] = $lifetimeNo;
+            }
+            if ($request->has('receipt_number')) {
+                $receiptNo = $this->blankToNull($request->receipt_number);
+                if ($receiptNo !== null &&
+                    $this->memberModel::where('receipt_number', $receiptNo)
+                        ->where('is_deleted', 0)
+                        ->where('id', '!=', $excludeId)->exists()) {
+                    return $this->successresponse(422, 'message', 'Receipt number already exists');
+                }
+                $memberUpdate['receipt_number'] = $receiptNo;
+            }
             if ($memberRow) {
-                $memberUpdate = ['updated_by' => $this->userId];
-                if ($request->has('lifetime_member_no')) {
-                    $lifetimeNo = $this->blankToNull($request->lifetime_member_no);
-                    if ($lifetimeNo !== null &&
-                        $this->memberModel::where('lifetime_member_no', $lifetimeNo)
-                            ->where('is_deleted', 0)
-                            ->where('id', '!=', $memberRow->id)->exists()) {
-                        return $this->successresponse(422, 'message', 'Lifetime member number already exists');
-                    }
-                    $memberUpdate['lifetime_member_no'] = $lifetimeNo;
-                }
-                if ($request->has('receipt_number')) {
-                    $receiptNo = $this->blankToNull($request->receipt_number);
-                    if ($receiptNo !== null &&
-                        $this->memberModel::where('receipt_number', $receiptNo)
-                            ->where('is_deleted', 0)
-                            ->where('id', '!=', $memberRow->id)->exists()) {
-                        return $this->successresponse(422, 'message', 'Receipt number already exists');
-                    }
-                    $memberUpdate['receipt_number'] = $receiptNo;
-                }
                 $memberRow->update($memberUpdate);
+            } elseif (count($memberUpdate) > 1) {
+                // head (or any person) without a members row yet - create it
+                $memberUpdate['family_id']        = $person->family_id;
+                $memberUpdate['family_person_id'] = $person->id;
+                $memberUpdate['status']           =
+                    !empty($memberUpdate['lifetime_member_no'])
+                    && !empty($memberUpdate['receipt_number']) ? 1 : 0;
+                $memberUpdate['is_deleted']       = 0;
+                $memberUpdate['created_by']       = $this->userId;
+                $this->memberModel::create($memberUpdate);
             }
         }
 

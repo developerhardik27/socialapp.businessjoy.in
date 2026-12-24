@@ -136,8 +136,9 @@ class NotificationService
      */
     /**
      * Meeting notifications (new/updated meeting + 24h/4h reminders) go to
-     * karobari members only — not to admins or other company users unless
-     * they are karobari members themselves.
+     * karobari members, moderators (can_moderate) and admins (role 1/2).
+     * A user matching more than one group is notified only once.
+     * Each recipient's own notification settings still apply in createAndPush.
      */
     public function notifyKarobariMembersAndAdmins(string $type, string $title, string $body, string $itemType, $itemId)
     {
@@ -146,16 +147,28 @@ class NotificationService
             ->where('is_deleted', 0)
             ->pluck('familyPersonId');
 
-        if ($familyPersonIds->isEmpty()) {
-            return;
-        }
-
-        $recipientIds = DB::connection()->table('users')
+        $karobariUserIds = $familyPersonIds->isEmpty() ? [] : DB::connection()->table('users')
             ->where('company_id', $this->companyId)
             ->where('is_deleted', 0)
             ->whereIn('family_person_id', $familyPersonIds)
             ->pluck('id')
             ->all();
+
+        // moderators + admins of this company
+        $staffUserIds = DB::connection()->table('users')
+            ->where('company_id', $this->companyId)
+            ->where('is_deleted', 0)
+            ->where(function ($q) {
+                $q->where('can_moderate', 1)->orWhereIn('role', [1, 2]);
+            })
+            ->pluck('id')
+            ->all();
+
+        $recipientIds = array_values(array_unique(array_merge($karobariUserIds, $staffUserIds)));
+
+        if (empty($recipientIds)) {
+            return;
+        }
 
         $this->createAndPush($recipientIds, $type, $title, $body, $itemType, $itemId);
     }

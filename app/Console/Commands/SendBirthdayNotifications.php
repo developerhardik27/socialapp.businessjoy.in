@@ -108,12 +108,41 @@ class SendBirthdayNotifications extends Command
             return;
         }
 
-        // recipients: every app user in this company
-        $recipientIds = DB::table('users')
+        // review (Play Store test) accounts: their family birthdays are
+        // announced to the review account only, never to real members
+        $reviewEmails = array_filter(array_map('trim', array_map('strtolower',
+            explode(',', (string) env('REVIEW_ACCOUNT_EMAILS', '')))));
+        $reviewUserIds = empty($reviewEmails) ? [] : DB::table('users')
             ->where('company_id', $company->id)
-            ->where('is_deleted', 0)
-            ->pluck('id')
-            ->all();
+            ->whereIn(DB::raw('LOWER(email)'), $reviewEmails)
+            ->pluck('id')->map(fn($id) => (int) $id)->all();
+        $reviewPersonIds = [];
+        if (!empty($reviewUserIds)) {
+            $reviewFpIds = DB::table('users')->whereIn('id', $reviewUserIds)
+                ->whereNotNull('family_person_id')->pluck('family_person_id');
+            if ($reviewFpIds->isNotEmpty()) {
+                $reviewFamilyIds = DB::connection('dynamic_connection')->table('family_person')
+                    ->whereIn('id', $reviewFpIds)->pluck('family_id');
+                $reviewPersonIds = DB::connection('dynamic_connection')->table('family_person')
+                    ->whereIn('family_id', $reviewFamilyIds)
+                    ->pluck('id')->map(fn($id) => (int) $id)->all();
+            }
+        }
+        $persons = $persons->reject(fn($p) => in_array((int) $p->id, $reviewPersonIds))->values();
+
+        if ($persons->isEmpty()) {
+            $this->line("company {$company->id}: only review-account birthdays today - skipped");
+            return;
+        }
+
+        // recipients: every app user in this company, minus review accounts
+        $recipientIds = array_values(array_diff(
+            DB::table('users')
+                ->where('company_id', $company->id)
+                ->where('is_deleted', 0)
+                ->pluck('id')->map(fn($id) => (int) $id)->all(),
+            $reviewUserIds
+        ));
 
         if (empty($recipientIds)) {
             $this->line("company {$company->id}: no users - skipped");

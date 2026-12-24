@@ -219,8 +219,13 @@ class MemberController extends commonController
             // new optional fields: keep existing values when not supplied
             foreach (['work_type', 'retired_title', 'retired_description', 'study_level',
                       'study_institute', 'study_course', 'study_year', 'education', 'blood_type',
-                      'grandfather_name'] as $field) {
-                if ($request->has($field)) {
+                      'grandfather_name', 'willing_to_donate'] as $field) {
+                // willing_to_donate: absent = keep saved value; sent
+                // empty/null = clear it (array_key_exists catches JSON null)
+                $present = $field === 'willing_to_donate'
+                    ? array_key_exists($field, $request->all())
+                    : $request->has($field);
+                if ($present) {
                     $personData[$field] = $this->blankToNull($request->$field);
                 }
             }

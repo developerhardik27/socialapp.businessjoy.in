@@ -132,7 +132,8 @@
                             searchable: true,
                             defaultContent: 'regular',
                             render: function(data) {
-                                return data ? data.charAt(0).toUpperCase() + data.slice(1) : 'Regular';
+                                if (data === 'jamanvar') return 'Bhojan data shree';
+                                return 'Regular data shree';
                             }
                         },
                         {

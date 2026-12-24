@@ -27,8 +27,8 @@
                 <div class="col-sm-6 mb-2">
                     <label class="form-label" for="category">Category:</label>
                     <select class="form-control" name="category" id="category">
-                        <option value="regular" selected>Regular</option>
-                        <option value="jamanvar">Jamanvar</option>
+                        <option value="regular" selected>Regular data shree</option>
+                        <option value="jamanvar">Bhojan data shree</option>
                     </select>
                     <span class="error-msg" id="error-category" style="color: red"></span>
                 </div>

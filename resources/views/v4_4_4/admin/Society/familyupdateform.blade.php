@@ -305,6 +305,14 @@
                             </select>
                         </div>
                         <div class="col-sm-4 mb-2">
+                            <label class="form-label">Willing to Donate:</label>
+                            <select class="form-control f-willing_to_donate" name="famliypersons[${i}][willing_to_donate]">
+                                <option value="" selected>Not set</option>
+                                <option value="1">Yes</option>
+                                <option value="0">No</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-4 mb-2">
                             <label class="form-label">Email:</label><span style="color:red;"> *</span>
                             <input type="email" class="form-control f-email" name="famliypersons[${i}][email]" placeholder="Email" required />
                         </div>
@@ -455,7 +463,7 @@
                             <select class="form-control f-work_type work-type-select" name="famliypersons[${i}][work_type]">
                                 <option value="" disabled selected>Select Work Type</option>
                                 <option value="job">Job</option>
-                                <option value="business">Business</option>
+                                <option value="business">Business / Professional</option>
                                 <option value="farmer">Farmer</option>
                                 <option value="homemaker">Homemaker</option>
                                 <option value="retired">Retired</option>
@@ -547,6 +555,7 @@
                     card.find('.f-gender').val(person.gender);
                     card.find('.f-marital_status').val(person.marital_status);
                     card.find('.f-blood_type').val(person.blood_type);
+                    card.find('.f-willing_to_donate').val(person.willing_to_donate === null || person.willing_to_donate === undefined ? '' : String(person.willing_to_donate));
                     card.find('.f-email').val(person.email);
                     card.find('.f-mobile').val(person.mobile);
                     card.find('.relation-select').val(person.relationship_id);

@@ -500,3 +500,40 @@ an admin (`403 You are Unauthorized` otherwise).
 **Review account** — content created by `REVIEW_ACCOUNT_EMAILS` accounts is
 hidden from normal members (posts, events, jobs, biodata, persons, member,
 family lists). The review account sees only its own sample data.
+
+---
+
+## API change list 3 — testing fixes + willing_to_donate (24 Dec 2026)
+
+**`willing_to_donate`** — optional `family_person` field, values `1` / `0` /
+`null` (empty clears it). Accepted in `addfamily`, `updatefamily`,
+`updatemember`, `updatefamilyperson`; returned in `persons`, `member`,
+`loadkarobarimember`, `family/{id}`, `family/edit/{id}`.
+
+**Help applications** — every logged-in member can `POST addapplication` for a
+person in their own family (the rp add flag is only needed for other
+families). `status` sent by the app is ignored — always saved as `pending`.
+Amount over the type's `max_amount` returns 422.
+
+**Events** — admins + moderators (`can_moderate`): create, edit, delete ANY
+event. Karobari members: create + edit/delete only their own. `created_by`
+never changes on edit.
+
+**Policies** — moderators can `addpolicy`, `editpolicy`, `updatepolicy`
+without the rp flag. `deletepolicy` = karobari members + admins.
+
+**Family head edits** — every member can edit everyone in their own family
+including the head. On a head's record these fields are admin-only for
+everyone: `member_id, first_name, last_name, grandfather_name, surname,
+relationship_id, shakh_id, gender, dob, age`. Email still self-or-admin only.
+
+**`receipt_number` / `lifetime_member_no`** — saving either on a person with
+no `members` row now creates the row (previously returned success but saved
+nothing). Returned in `persons`, `member`, `loadkarobarimember`.
+
+**Karobari meeting notifications** — new meeting, changes, 24h/4h reminders
+now go to karobari members + moderators + admins (each person once, their own
+notification settings still respected). Normal members get nothing.
+
+**`loadkarobarimember`** — now returns `grandfather_name`, `blood_type`,
+`receipt_number`, `willing_to_donate` per member.
