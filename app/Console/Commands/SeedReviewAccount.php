@@ -57,7 +57,16 @@ class SeedReviewAccount extends Command
         if ($user && $user->family_person_id) {
             $person = $tenant->table('family_person')->where('id', $user->family_person_id)->first();
         }
-        $person = $person ?: $tenant->table('family_person')->where('email', $email)->first();
+        $person = $person
+            ?: $tenant->table('family_person')->where('email', $email)->first()
+            ?: $tenant->table('family_person')->where('member_id', 'SNM_REVIEW')->first();
+
+        // The user may exist but miss the flag/email match because its
+        // email was changed - recover it through the sample person.
+        if (!$user && $person) {
+            $user = User::where('family_person_id', $person->id)
+                ->where('company_id', $company->id)->first();
+        }
 
         if ($person && $person->is_deleted) {
             $tenant->table('family_person')->where('id', $person->id)->update(['is_deleted' => 0]);
