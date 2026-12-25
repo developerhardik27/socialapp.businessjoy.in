@@ -288,19 +288,24 @@ class commonController extends Controller
             explode(',', (string) env('REVIEW_ACCOUNT_EMAILS', '')))));
     }
 
-    /** Master user ids belonging to review accounts. */
+    /**
+     * Master user ids belonging to review accounts: users flagged is_review
+     * plus every user linked to a person inside a review family (other
+     * sample members of the seeded family also see only sample data).
+     */
     protected function reviewAccountUserIds(): array
     {
         if ($this->reviewUserIds !== null) {
             return $this->reviewUserIds;
         }
-        $emails = $this->reviewAccountEmails();
-        if (empty($emails)) {
-            return $this->reviewUserIds = [];
-        }
         try {
-            $this->reviewUserIds = User::whereIn(DB::raw('LOWER(email)'), $emails)
-                ->pluck('id')->map(fn($id) => (int) $id)->all();
+            $ids = \App\Support\ReviewAccount::flaggedUserIds();
+            $personIds = $this->reviewFamilyPersonIds();
+            if (!empty($personIds)) {
+                $ids = array_merge($ids, User::whereIn('family_person_id', $personIds)
+                    ->pluck('id')->map(fn($id) => (int) $id)->all());
+            }
+            $this->reviewUserIds = array_values(array_unique($ids));
         } catch (\Throwable $e) {
             $this->reviewUserIds = [];
         }
@@ -313,13 +318,16 @@ class commonController extends Controller
         if ($this->isReviewAccount !== null) {
             return $this->isReviewAccount;
         }
-        $emails = $this->reviewAccountEmails();
-        if (empty($emails) || !$this->userId) {
+        if (!$this->userId) {
             return $this->isReviewAccount = false;
         }
         try {
-            $this->isReviewAccount = User::where('id', $this->userId)
-                ->whereIn(DB::raw('LOWER(email)'), $emails)->exists();
+            if (\App\Support\ReviewAccount::isFlagged($this->userId)) {
+                return $this->isReviewAccount = true;
+            }
+            $personIds = $this->reviewFamilyPersonIds();
+            $this->isReviewAccount = !empty($personIds) && User::where('id', $this->userId)
+                ->whereIn('family_person_id', $personIds)->exists();
         } catch (\Throwable $e) {
             $this->isReviewAccount = false;
         }
@@ -329,12 +337,8 @@ class commonController extends Controller
     /** family ids belonging to review accounts. */
     protected function reviewFamilyIds(): array
     {
-        $userIds = $this->reviewAccountUserIds();
-        if (empty($userIds)) {
-            return [];
-        }
         try {
-            $personIds = User::whereIn('id', $userIds)
+            $personIds = User::where('is_review', 1)
                 ->whereNotNull('family_person_id')
                 ->pluck('family_person_id');
             if ($personIds->isEmpty()) {
@@ -367,6 +371,42 @@ class commonController extends Controller
         } catch (\Throwable $e) {
             return [];
         }
+    }
+
+    /**
+     * Direct-ID access gate: true when the requested content must be
+     * hidden — review-owned content for normal members, or real content
+     * for a review account. $createdBy is the master user id.
+     */
+    protected function reviewContentBlocked($createdBy): bool
+    {
+        $reviewIds = $this->reviewAccountUserIds();
+        if (empty($reviewIds)) {
+            return false;
+        }
+        if ($this->isReviewAccountUser()) {
+            return !in_array((int) $createdBy, $reviewIds, true);
+        }
+        if ($this->isModeratorOrAdmin()) {
+            return false;
+        }
+        return in_array((int) $createdBy, $reviewIds, true);
+    }
+
+    /** Same gate for rows keyed by family_person_id instead of user id. */
+    protected function reviewPersonContentBlocked($familyPersonId): bool
+    {
+        $personIds = $this->reviewFamilyPersonIds();
+        if (empty($personIds)) {
+            return false;
+        }
+        if ($this->isReviewAccountUser()) {
+            return !in_array((int) $familyPersonId, $personIds, true);
+        }
+        if ($this->isModeratorOrAdmin()) {
+            return false;
+        }
+        return in_array((int) $familyPersonId, $personIds, true);
     }
 
     /**

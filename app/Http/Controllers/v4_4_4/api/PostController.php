@@ -270,7 +270,11 @@ class PostController extends commonController
         if(!$post){
             return $this->errorresponse(404, 'message', 'No such post found!');
         }
-        
+
+        if ($this->reviewContentBlocked($post->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such post found!');
+        }
+
         // Get comments for this post
         $comments = $this->postCommentModel::leftJoin('family_person', 'post_comment.family_person_id', '=', 'family_person.id')
             ->where('post_comment.post_id', $id)
@@ -330,7 +334,7 @@ class PostController extends commonController
         
         $post = $this->postModel::find($id);
         
-        if(!$post){
+        if(!$post || $this->reviewContentBlocked($post->created_by)){
             return $this->errorresponse(404, 'message', 'No such post found!');
         }
         
@@ -502,6 +506,11 @@ class PostController extends commonController
             return $this->successresponse(422, 'errors', $validator->errors());
         }
 
+        $post = $this->postModel::find($request->post_id);
+        if (!$post || $this->reviewContentBlocked($post->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such post found!');
+        }
+
         $postComment = $this->postCommentModel::create([
             'post_id' => $request->post_id,
             'family_person_id' => $request->familyPersonId,
@@ -513,11 +522,8 @@ class PostController extends commonController
             return $this->errorresponse(500, 'message', 'Post comment not created!');
         }
         try {
-            $post = $this->postModel::find($request->post_id);
-            if ($post) {
-                (new \App\Services\NotificationService($this->companyId, $this->userId))
-                    ->notifyUser($post->created_by, 'comment', 'New Comment', '{actor} commented on your post', 'post', $post->id);
-            }
+            (new \App\Services\NotificationService($this->companyId, $this->userId))
+                ->notifyUser($post->created_by, 'comment', 'New Comment', '{actor} commented on your post', 'post', $post->id);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Notification failed: ' . $e->getMessage());
         }
@@ -596,6 +602,10 @@ class PostController extends commonController
     public function postlike(Request $request)
     {
         // any logged-in member can like/unlike
+       $post = $this->postModel::find($request->post_id);
+       if (!$post || $this->reviewContentBlocked($post->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such post found!');
+       }
        $exist  = $this->postLikeModel::where('post_id', $request->post_id)->where('user_id', $this->userId)->where('family_person_id', $request->family_person_id)->first();
        if($exist){
             if($exist->is_deleted == 1){
@@ -640,6 +650,10 @@ class PostController extends commonController
     public function postComments($id)
     {
         // any logged-in member can view comments
+        $post = $this->postModel::find($id);
+        if ($post && $this->reviewContentBlocked($post->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such post comment found!');
+        }
         $postComment = $this->postCommentModel::where('post_id', $id)->get();
         
         if(!$postComment){

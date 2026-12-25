@@ -118,12 +118,18 @@ class BiodataController extends commonController
         if (!$biodata) {
             return $this->successresponse(500, 'message', 'Biodata not found');
         }
+        if ($this->reviewPersonContentBlocked($biodata->familyPersonId)) {
+            return $this->successresponse(500, 'message', 'Biodata not found');
+        }
         return $this->successresponse(200, 'biodata', $biodata);
     }
     public function edit($id)
     {
         $biodata = $this->biodataModel::find($id);
         if (!$biodata) {
+            return $this->successresponse(500, 'message', 'Biodata not found');
+        }
+        if ($this->reviewPersonContentBlocked($biodata->familyPersonId)) {
             return $this->successresponse(500, 'message', 'Biodata not found');
         }
         return $this->successresponse(200, 'biodata', $biodata);

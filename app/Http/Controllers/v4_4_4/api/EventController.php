@@ -305,7 +305,11 @@ class EventController extends commonController
         if(!$event){
             return $this->errorresponse(404, 'message', 'No such event found!');
         }
-        
+
+        if ($this->reviewContentBlocked($event->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such event found!');
+        }
+
         // Get comments for this event
         $comments = $this->eventCommentModel::leftJoin('family_person', 'events_comment.family_person_id', '=', 'family_person.id')
             ->where('events_comment.event_id', $id)
@@ -366,7 +370,7 @@ class EventController extends commonController
         
         $event = $this->eventModel::find($id);
         
-        if(!$event){
+        if(!$event || $this->reviewContentBlocked($event->created_by)){
             return $this->errorresponse(404, 'message', 'No such event found!');
         }
 
@@ -580,6 +584,11 @@ class EventController extends commonController
             return $this->successresponse(422, 'errors', $validator->errors());
         }
 
+        $event = $this->eventModel::find($request->event_id);
+        if (!$event || $this->reviewContentBlocked($event->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such event found!');
+        }
+
         $eventComment = $this->eventCommentModel::create([
             'event_id' => $request->event_id,
             'family_person_id' => $request->familyPersonId,
@@ -591,11 +600,8 @@ class EventController extends commonController
             return $this->errorresponse(500, 'message', 'Event comment not created!');
         }
         try {
-            $event = $this->eventModel::find($request->event_id);
-            if ($event) {
-                (new \App\Services\NotificationService($this->companyId, $this->userId))
-                    ->notifyUser($event->created_by, 'comment', 'New Comment', '{actor} commented on your event', 'event', $event->id);
-            }
+            (new \App\Services\NotificationService($this->companyId, $this->userId))
+                ->notifyUser($event->created_by, 'comment', 'New Comment', '{actor} commented on your event', 'event', $event->id);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Notification failed: ' . $e->getMessage());
         }
@@ -675,6 +681,10 @@ class EventController extends commonController
     public function eventComments($id)
     {
         // any logged-in member can view comments
+        $event = $this->eventModel::find($id);
+        if ($event && $this->reviewContentBlocked($event->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such event comment found!');
+        }
         $eventComment = $this->eventCommentModel::where('event_id', $id)->get();
         
         if(!$eventComment){
@@ -687,6 +697,10 @@ class EventController extends commonController
     public function eventlike(Request $request)
     {
         // any logged-in member can like/unlike
+       $event = $this->eventModel::find($request->event_id);
+       if (!$event || $this->reviewContentBlocked($event->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such event found!');
+       }
        $exist  = $this->eventLikeModel::where('event_id', $request->event_id)->where('user_id', $this->userId)->where('family_person_id', $request->family_person_id)->first();
        if($exist){
             if($exist->is_deleted == 1){

@@ -225,7 +225,8 @@ class ApplicationController extends commonController
             return $this->successresponse(404, 'message', 'Application not found');
         }
 
-        if ($this->isSensitiveApplicationRestricted($application)) {
+        if ($this->isSensitiveApplicationRestricted($application)
+            || $this->reviewPersonContentBlocked($application->familyPersonId)) {
             return $this->successresponse(404, 'message', 'Application not found');
         }
 
@@ -307,7 +308,8 @@ class ApplicationController extends commonController
             return $this->successresponse(500, 'message', 'You are Unauthorized');
         }
         $application = $this->applicationModel::find($id);
-        if(!$application || $this->isSensitiveApplicationRestricted($application)){
+        if(!$application || $this->isSensitiveApplicationRestricted($application)
+            || $this->reviewPersonContentBlocked($application->familyPersonId)){
             return $this->successresponse(404, 'message', 'Application not found');
         }
         return $this->successresponse(200, 'application', $application);

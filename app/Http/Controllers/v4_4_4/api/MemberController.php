@@ -139,6 +139,9 @@ class MemberController extends commonController
             if ($members->isEmpty()) {
                 return $this->successresponse(404, 'message', 'No Data Found');
             }
+            if ($this->reviewPersonContentBlocked($members->first()->family_person_id ?? null)) {
+                return $this->successresponse(404, 'message', 'No Data Found');
+            }
         return $this->successresponse(200, 'data', $members);
     }
     public function edit(Request $request,$id)
@@ -150,6 +153,9 @@ class MemberController extends commonController
             ->select('members.*', 'family_person.*', 'shakh.name as shakh_name', 'fp_user.img')
             ->where('members.id', $id)->first();
             if (!$members) {
+                return $this->successresponse(404, 'message', 'No Data Found');
+            }
+            if ($this->reviewPersonContentBlocked($members->family_person_id)) {
                 return $this->successresponse(404, 'message', 'No Data Found');
             }
         $members->image_url = $members->img ? url('uploads/' . $members->img) : null;
@@ -237,6 +243,13 @@ class MemberController extends commonController
             $familyperson = $this->familyPersonModel::find($request->family_person_id);
 
             if ($familyperson) {
+
+                // email: admins only. The review account's email is locked
+                // for everyone - keep the stored value in both cases.
+                $linkedUser = User::where('family_person_id', $familyperson->id)->first();
+                if (!$this->isAppAdmin() || ($linkedUser && $linkedUser->is_review)) {
+                    $personData['email'] = $familyperson->email;
+                }
 
                 // grandfather_name is men-only
                 if (mb_strtolower((string) ($personData['gender'] ?? $familyperson->gender)) !== 'male'

@@ -752,6 +752,10 @@ class userController extends commonController
                     return $this->successresponse(404, 'message', 'No such user found!');
                 }
 
+                if ($user->is_review && (strtolower(trim((string) $request->email)) !== strtolower((string) $user->email) || $request->filled('password'))) {
+                    return $this->successresponse(403, 'message', "This is a shared test account for app review and its email/password can't be changed.");
+                }
+
                 if (($this->rp['adminmodule']['user']['alldata'] != 1) || ($user->company_id != $this->companyId)) {
                     if ($user->created_by != $this->userId && $user->id != $this->userId && $this->userId != 1) {
                         if ($this->rp['adminmodule']['user']['edit'] != 1) {
@@ -952,6 +956,10 @@ class userController extends commonController
 
         if (!$user) {
             return $this->successresponse(404, 'message', 'User not found');
+        }
+
+        if ($user->is_review) {
+            return $this->successresponse(403, 'message', "This is a shared test account for app review and its password can't be changed.");
         }
 
         if (!Hash::check($request->current_password, $user->password)) {

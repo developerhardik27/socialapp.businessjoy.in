@@ -14,7 +14,7 @@ class SeedReviewAccount extends Command
     protected $signature = 'sokhda:seed-review-data
                             {--company= : Company id (required)}
                             {--email=sokhda.review@businessjoy.in : Review account email}
-                            {--password=Sokhda@12345 : Review account password}';
+                            {--password= : Review account password (default: REVIEW_ACCOUNT_PASSWORD env or Sokhda@12345)}';
 
     protected $description = 'Create the Google-review test member with a sample family, post, event, job and biodata (idempotent)';
 
@@ -44,12 +44,48 @@ class SeedReviewAccount extends Command
         }
 
         $email = strtolower(trim($this->option('email')));
-        $password = $this->option('password');
+        $password = $this->option('password') ?: env('REVIEW_ACCOUNT_PASSWORD', 'Sokhda@12345');
         $tenant = DB::connection('dynamic_connection');
 
+        // Locate the review user by flag first — its email may have been
+        // changed by a reviewer, so email alone is not reliable.
+        $user = User::where('is_review', 1)->where('company_id', $company->id)->first()
+            ?? User::where('email', $email)->where('is_deleted', 0)->first();
+
         // ── Family person (head) ─────────────────────────────────────────
-        $person = $tenant->table('family_person')->where('email', $email)->first();
-        $user = User::where('email', $email)->where('is_deleted', 0)->first();
+        $person = null;
+        if ($user && $user->family_person_id) {
+            $person = $tenant->table('family_person')->where('id', $user->family_person_id)->first();
+        }
+        $person = $person ?: $tenant->table('family_person')->where('email', $email)->first();
+
+        if ($person && $person->is_deleted) {
+            $tenant->table('family_person')->where('id', $person->id)->update(['is_deleted' => 0]);
+            $tenant->table('families')->where('id', $person->family_id)->update(['is_deleted' => 0]);
+            $tenant->table('members')->where('family_person_id', $person->id)->update(['is_deleted' => 0]);
+            $person = $tenant->table('family_person')->find($person->id);
+            $this->line("restored deleted family/person {$person->id}");
+        }
+
+        if ($person) {
+            // keep the sample identity intact: original email + family linkage
+            if (strtolower((string) $person->email) !== $email) {
+                $tenant->table('family_person')->where('id', $person->id)->update(['email' => $email]);
+                $this->line("person {$person->id}: email restored to {$email}");
+            }
+            $family = $tenant->table('families')->where('id', $person->family_id)->first();
+            if ($family) {
+                $ids = json_decode($family->familyPersonIds ?? '[]', true) ?: [];
+                if (!in_array((string) $person->id, $ids, true) || (string) $family->mainFamilyPersonId !== (string) $person->id) {
+                    $ids[] = (string) $person->id;
+                    $tenant->table('families')->where('id', $family->id)->update([
+                        'familyPersonIds' => json_encode(array_values(array_unique($ids))),
+                        'mainFamilyPersonId' => $person->id,
+                    ]);
+                    $this->line("family {$family->id}: person linkage restored");
+                }
+            }
+        }
 
         if ($person) {
             $this->line("person already exists (id {$person->id}) - reusing");
@@ -100,14 +136,18 @@ class SeedReviewAccount extends Command
         // ── User (member login, role 3) ──────────────────────────────────
         if ($user) {
             $user->update([
+                'email' => $email,
                 'password' => Hash::make($password),
                 'family_person_id' => $user->family_person_id ?: $person->id,
                 'user_login' => 1,
                 'is_active' => 1,
                 'is_deleted' => 0,
-                'api_token' => $user->api_token ?: Str::random(60),
+                'is_review' => 1,
+                'api_token' => Str::random(60),
+                'super_api_token' => null,
+                'pass_token' => Str::random(40),
             ]);
-            $this->line("user already exists (id {$user->id}) - password reset");
+            $this->line("user already exists (id {$user->id}) - email restored, password reset, sessions cleared");
         } else {
             $user = User::create([
                 'firstname' => 'Review',
@@ -122,6 +162,7 @@ class SeedReviewAccount extends Command
                 'pass_token' => Str::random(40),
                 'user_login' => 1,
                 'is_active' => 1,
+                'is_review' => 1,
                 'role_permissions' => 1,
                 'created_by' => 1,
             ]);

@@ -213,6 +213,10 @@ class NotificationService
         // blocked pairs (either direction) never notify each other
         $recipientIds = $this->filterBlockedRecipients($recipientIds);
 
+        // review accounts: their actions never notify real members, and
+        // real members' content never lands in the review inbox
+        $recipientIds = $this->filterReviewRecipients($recipientIds);
+
         if (empty($recipientIds)) {
             Log::info("NotificationService: {$type}/{$itemType}#{$itemId} skipped - no recipients (actor {$this->actorId} excluded)");
             return;
@@ -281,6 +285,27 @@ class NotificationService
             })->unique()->all();
 
             return array_values(array_diff($recipientIds, $hidden));
+        } catch (\Throwable $e) {
+            return $recipientIds;
+        }
+    }
+
+    /**
+     * Review (Play Store) isolation: a review actor notifies only review
+     * users; real actors never notify review users.
+     */
+    protected function filterReviewRecipients(array $recipientIds): array
+    {
+        try {
+            $reviewIds = \App\Support\ReviewAccount::flaggedUserIds();
+            if (empty($reviewIds)) {
+                return $recipientIds;
+            }
+            $actorIsReview = in_array((int) $this->actorId, $reviewIds, true);
+            return array_values(array_filter($recipientIds, function ($id) use ($reviewIds, $actorIsReview) {
+                $isReview = in_array((int) $id, $reviewIds, true);
+                return $actorIsReview ? $isReview : !$isReview;
+            }));
         } catch (\Throwable $e) {
             return $recipientIds;
         }

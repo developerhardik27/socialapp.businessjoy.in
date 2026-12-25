@@ -259,7 +259,11 @@ class JobController extends commonController
         if(!$job){
             return $this->errorresponse(404, 'message', 'No such job found!');
         }
-        
+
+        if ($this->reviewContentBlocked($job->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such job found!');
+        }
+
         // Get comments for this job
         $comments = $this->jobCommentModel::leftJoin('family_person', 'job_comment.family_person_id', '=', 'family_person.id')
             ->where('job_comment.job_id', $id)
@@ -319,7 +323,7 @@ class JobController extends commonController
         
         $job = $this->jobModel::find($id);
         
-        if(!$job){
+        if(!$job || $this->reviewContentBlocked($job->created_by)){
             return $this->errorresponse(404, 'message', 'No such job found!');
         }
         
@@ -450,6 +454,11 @@ class JobController extends commonController
             return $this->successresponse(422, 'errors', $validator->errors());
         }
 
+        $job = $this->jobModel::find($request->job_id);
+        if (!$job || $this->reviewContentBlocked($job->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such job found!');
+        }
+
         $jobComment = $this->jobCommentModel::create([
             'job_id' => $request->job_id,
             'family_person_id' => $request->familyPersonId,
@@ -545,6 +554,10 @@ class JobController extends commonController
     public function joblike(Request $request)
     {
         // any logged-in member can like/unlike
+       $job = $this->jobModel::find($request->job_id);
+       if (!$job || $this->reviewContentBlocked($job->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such job found!');
+       }
        $exist  = $this->jobLikeModel::where('job_id', $request->job_id)->where('user_id', $this->userId)->where('family_person_id', $request->family_person_id)->first();
        if($exist){
             if($exist->is_deleted == 1){
@@ -589,6 +602,10 @@ class JobController extends commonController
     public function jobComments($id)
     {
         // any logged-in member can view comments
+        $job = $this->jobModel::find($id);
+        if ($job && $this->reviewContentBlocked($job->created_by)) {
+            return $this->errorresponse(404, 'message', 'No such job comment found!');
+        }
         $jobComment = $this->jobCommentModel::where('job_id', $id)->get();
         
         if(!$jobComment){

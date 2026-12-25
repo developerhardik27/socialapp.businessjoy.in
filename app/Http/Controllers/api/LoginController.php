@@ -210,7 +210,9 @@ class LoginController extends Controller
             fn ($e) => strtolower(trim($e)),
             explode(',', (string) env('API_MULTI_DEVICE_EMAILS', ''))
         ));
-        $isMultiDevice = in_array(strtolower((string) $user->email), $multiDeviceEmails, true);
+        // is_review flag covers it even if the account's email was changed
+        $isMultiDevice = $user->is_review == 1
+            || in_array(strtolower((string) $user->email), $multiDeviceEmails, true);
 
         if ($isMultiDevice && $user->api_token) {
             $api_token = $user->api_token;
@@ -352,9 +354,10 @@ class LoginController extends Controller
         }
 
         // Multi-device accounts share one token across phones — a logout on one
-        // phone must not invalidate the token for the others.
+        // phone must not invalidate the token for the others. The is_review
+        // flag keeps this working even if the account's email was changed.
         $multiDeviceEmails = array_filter(array_map('trim', explode(',', strtolower((string) env('API_MULTI_DEVICE_EMAILS', '')))));
-        if (in_array(strtolower($user->email), $multiDeviceEmails, true)) {
+        if ($user->is_review == 1 || in_array(strtolower($user->email), $multiDeviceEmails, true)) {
             return response()->json([
                 'status' => 200,
                 'message' => 'Logged out successfully'
@@ -529,6 +532,14 @@ class LoginController extends Controller
             return response()->json([
                 'status' => 403,
                 'message' => 'Account has been deleted'
+            ], 403);
+        }
+
+        // Review (Play Store) account: password is managed by the seed command only
+        if ($user->is_review) {
+            return response()->json([
+                'status' => 403,
+                'message' => "This is a shared test account for app review and its password can't be changed."
             ], 403);
         }
 

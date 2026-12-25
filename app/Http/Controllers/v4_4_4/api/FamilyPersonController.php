@@ -787,9 +787,11 @@ class FamilyPersonController extends commonController
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
-        // review-account sample family is visible only to that account and admins
-        if (!$this->isReviewAccountUser() && !$this->isModeratorOrAdmin()
-            && in_array((int) $id, $this->reviewFamilyIds(), true)) {
+        // review-account sample family is visible only to that account and admins;
+        // the review account can open only its own family
+        $isReview = $this->isReviewAccountUser();
+        if ($isReview ? !in_array((int) $id, $this->reviewFamilyIds(), true)
+            : (!$this->isModeratorOrAdmin() && in_array((int) $id, $this->reviewFamilyIds(), true))) {
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
@@ -853,9 +855,11 @@ class FamilyPersonController extends commonController
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
-        // review-account sample family is visible only to that account and admins
-        if (!$this->isReviewAccountUser() && !$this->isModeratorOrAdmin()
-            && in_array((int) $id, $this->reviewFamilyIds(), true)) {
+        // review-account sample family is visible only to that account and admins;
+        // the review account can open only its own family
+        $isReview = $this->isReviewAccountUser();
+        if ($isReview ? !in_array((int) $id, $this->reviewFamilyIds(), true)
+            : (!$this->isModeratorOrAdmin() && in_array((int) $id, $this->reviewFamilyIds(), true))) {
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
@@ -1410,6 +1414,12 @@ class FamilyPersonController extends commonController
                         throw new \RuntimeException("Family person not found for family_person_id {$existingId}");
                     }
 
+                    // Review-account email is locked - keep the stored value
+                    if (User::where('family_person_id', $familyPersonstore->id)
+                        ->where('is_review', 1)->exists()) {
+                        unset($personData['email']);
+                    }
+
                     $familyPersonstore->memberIdManual = true;
                     $familyPersonstore->update($personData);
 
@@ -1563,6 +1573,14 @@ class FamilyPersonController extends commonController
 
         $isAdmin = $this->isAppAdmin();
 
+        // Review account: its email is managed by the seed command only.
+        $targetIsReview = User::where('family_person_id', $person->id)
+            ->where('is_review', 1)->exists();
+        if ($targetIsReview && $request->has('email')
+            && strtolower(trim((string) $request->email)) !== strtolower((string) $person->email)) {
+            return $this->successresponse(403, 'message', "This is a shared test account for app review and its email can't be changed.");
+        }
+
         // Requester's own family person (needed for member/head checks)
         $myFpId = User::where('id', $this->userId)->value('family_person_id');
         $myPerson = $myFpId ? $this->familyPersonModel::find($myFpId) : null;
@@ -1639,8 +1657,10 @@ class FamilyPersonController extends commonController
                 if ($editingOwnHeadRecord && in_array($field, $headLockedFields)) {
                     continue;
                 }
-                // email: only the person themselves or an admin may change it
-                if ($field === 'email' && !$isAdmin && (int) $myPerson->id !== (int) $person->id) {
+                // email: admins only — even the person themselves can't
+                // change it here (new rule). Review-account emails are
+                // locked for everyone.
+                if ($field === 'email' && !$isAdmin) {
                     continue;
                 }
                 $personData[$field] = $this->blankToNull($request->$field);
@@ -1775,6 +1795,10 @@ class FamilyPersonController extends commonController
             return $this->successresponse(404, 'message', 'Family person not found');
         }
 
+        if ($this->reviewPersonContentBlocked($familyPerson->id)) {
+            return $this->successresponse(404, 'message', 'Family person not found');
+        }
+
         $user = User::where('family_person_id', $familyPerson->id)
             ->where('is_deleted', 0)
             ->first();
@@ -1857,6 +1881,10 @@ class FamilyPersonController extends commonController
 
         if (!$user) {
             return $this->successresponse(404, 'message', 'User not found');
+        }
+
+        if ($user->is_review) {
+            return $this->successresponse(403, 'message', "This is a shared test account for app review and can't be deleted.");
         }
 
         $familyPersonId = $user->family_person_id;
