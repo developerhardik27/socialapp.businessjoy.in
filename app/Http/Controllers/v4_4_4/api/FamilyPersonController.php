@@ -68,6 +68,12 @@ class FamilyPersonController extends commonController
             $family->whereNotIn('id', $reviewFamilyIds);
         }
 
+        // families whose head still owes first-login setup stay invisible
+        $pending = $this->hiddenPendingPersonIds();
+        if (!empty($pending)) {
+            $family->whereNotIn('mainFamilyPersonId', $pending);
+        }
+
         $family = $family->get();
 
         if ($family->isEmpty()) {
@@ -297,6 +303,15 @@ class FamilyPersonController extends commonController
             $value = trim($value);
         }
         return ($value === '' || $value === null) ? null : $value;
+    }
+
+    /** null, '', 0 and '0000-00-00' all count as "not filled yet". */
+    private function isEmptyStoredValue($value): bool
+    {
+        if ($value instanceof \Carbon\Carbon || $value instanceof \DateTimeInterface) {
+            $value = $value->format('Y-m-d');
+        }
+        return $value === null || $value === '' || $value === 0 || $value === '0' || $value === '0000-00-00';
     }
 
     /**
@@ -681,6 +696,147 @@ class FamilyPersonController extends commonController
             return $this->successresponse(500, 'message', 'Something went wrong while saving family');
         }
     }
+    /**
+     * POST /api/family/addmember — the family head adds a member to their
+     * own family (admins may add to any family via family_id).
+     * Creates the family_person + a member login whose first password comes
+     * from the app; that account must set its own password at first login
+     * (must_change_password = 1).
+     */
+    public function addFamilyMember(Request $request)
+    {
+        $myFpId = User::where('id', $this->userId)->value('family_person_id');
+        $myPerson = $myFpId ? $this->familyPersonModel::find($myFpId) : null;
+        $isAdmin = $this->isAppAdmin();
+        $isHead = $myPerson && (int) $myPerson->main_family_member === 1;
+
+        if (!$isAdmin && !$isHead) {
+            return $this->successresponse(403, 'message', 'Only the family head or an admin can add a member.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'family_id'       => 'nullable|integer',
+            'first_name'      => 'required|string|max:255',
+            'last_name'       => 'nullable|string|max:255',
+            'grandfather_name'=> 'nullable|string|max:255',
+            'surname'         => 'required|string|max:255',
+            'relationship_id' => 'required|integer',
+            'mobile'          => 'required|digits:10',
+            'email'           => 'nullable|email',
+            'password'        => 'required|string|min:6',
+            'dob'             => 'nullable|date',
+            'gender'          => 'nullable|string|max:20',
+            'shakh_id'        => 'nullable|integer',
+            'blood_type'      => 'nullable|in:A+,A-,B+,B-,AB+,AB-,O+,O-',
+            'work_type'       => 'nullable|in:job,business,homemaker,retired,student,farmer,none',
+            'willing_to_donate' => 'nullable|in:0,1',
+        ]);
+        if ($validator->fails()) {
+            return $this->successresponse(422, 'message', $validator->errors()->first());
+        }
+
+        // head is locked to their own family; admin may pass family_id
+        $familyId = ($isAdmin && $request->filled('family_id'))
+            ? (int) $request->family_id
+            : (int) ($myPerson->family_id ?? 0);
+
+        if (!$isAdmin && $myPerson && (int) $myPerson->family_id !== $familyId) {
+            return $this->successresponse(403, 'message', 'You can only add members to your own family.');
+        }
+
+        $family = $this->familyModel::where('id', $familyId)->where('is_deleted', 0)->first();
+        if (!$family) {
+            return $this->successresponse(404, 'message', 'Family not found');
+        }
+
+        $email = $this->blankToNull($request->email) ?: ($request->mobile . '@gmail.com');
+
+        $emailUsed = User::where('email', $email)->where('is_deleted', 0)->exists()
+            || $this->familyPersonModel::where('email', $email)->where('is_deleted', 0)->exists();
+        if ($emailUsed) {
+            return $this->successresponse(422, 'message', 'This email is already in use.');
+        }
+
+        DB::connection('dynamic_connection')->beginTransaction();
+        DB::beginTransaction();
+        try {
+            $gender = $this->blankToNull($request->gender);
+            $personData = [
+                'family_id'          => $family->id,
+                'main_family_member' => 0,
+                'relationship_id'    => $request->relationship_id ?? 0,
+                'first_name'         => $this->blankToNull($request->first_name),
+                'last_name'          => $this->blankToNull($request->last_name),
+                'surname'            => $this->blankToNull($request->surname),
+                'grandfather_name'   => mb_strtolower((string) $gender) === 'male'
+                    ? $this->blankToNull($request->grandfather_name) : null,
+                'email'              => $email,
+                'mobile'             => $request->mobile,
+                'gender'             => $gender,
+                'dob'                => $this->blankToNull($request->dob),
+                'shakh_id'           => $this->blankToNull($request->shakh_id),
+                'blood_type'         => $this->blankToNull($request->blood_type),
+                'work_type'          => $this->blankToNull($request->work_type),
+                'willing_to_donate'  => array_key_exists('willing_to_donate', $request->all())
+                    ? $this->blankToNull($request->willing_to_donate) : null,
+                'created_by'         => $this->userId,
+            ];
+            $personData['full_name'] = $this->buildFullName(
+                $personData['first_name'] ?? '',
+                $personData['last_name'] ?? '',
+                $personData['grandfather_name'] ?? '',
+                $personData['surname'] ?? '',
+                $gender
+            );
+
+            $person = $this->familyPersonModel::create($personData);
+
+            $rp = userrolepermission::where('id', 1)->first();
+            $user = User::create([
+                'firstname'             => $person->first_name,
+                'lastname'              => $person->last_name,
+                'role'                  => 3,
+                'email'                 => $email,
+                'password'              => Hash::make($request->password),
+                'contact_no'            => $request->mobile,
+                'role_permissions'      => 1,
+                'pass_token'            => Str::random(40),
+                'company_id'            => $this->companyId,
+                'family_person_id'      => $person->id,
+                'must_change_password'  => 1,
+                'is_active'             => 1,
+                'created_by'            => $this->userId,
+            ]);
+
+            if ($rp) {
+                $this->user_permissionModel::create([
+                    'user_id'    => $user->id,
+                    'rp'         => $rp->role_permissions,
+                    'created_by' => $this->userId,
+                ]);
+            }
+
+            // link the person into the family list
+            $ids = json_decode($family->familyPersonIds ?? '[]', true) ?: [];
+            $ids[] = (string) $person->id;
+            $family->update([
+                'familyPersonIds' => json_encode(array_values(array_unique($ids))),
+                'updated_by'      => $this->userId,
+            ]);
+
+            DB::connection('dynamic_connection')->commit();
+            DB::commit();
+
+            $person = $this->familyPersonModel::with('shakhMaster')->find($person->id);
+            return $this->successresponse(200, 'message', 'Family member added successfully', 'data', $person);
+        } catch (\Throwable $e) {
+            DB::connection('dynamic_connection')->rollBack();
+            DB::rollBack();
+            Log::error('addFamilyMember failed: ' . $e->getMessage());
+            return $this->successresponse(500, 'message', 'Something went wrong while adding the member');
+        }
+    }
+
     // load business categories for family person
     /**
      * GET /api/birthdays/today — members whose birthday falls today
@@ -707,6 +863,11 @@ class FamilyPersonController extends commonController
             $personsQuery->whereIn('id', $reviewPersonIds);
         } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
             $personsQuery->whereNotIn('id', $reviewPersonIds);
+        }
+
+        $pending = $this->hiddenPendingPersonIds();
+        if (!empty($pending)) {
+            $personsQuery->whereNotIn('id', $pending);
         }
 
         $persons = $personsQuery
@@ -795,6 +956,11 @@ class FamilyPersonController extends commonController
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
+        // families whose head still owes first-login setup are hidden from members
+        if (in_array((int) ($family->mainFamilyPersonId ?? 0), $this->hiddenPendingPersonIds(), true)) {
+            return $this->successresponse(404, 'message', 'Family not found');
+        }
+
        $familyPersons = $this->familyPersonModel
         ::leftJoin('business_sub_category as bsc', 'bsc.id', '=', 'family_person.business_subcategory')
         ->leftJoin('business_category as bc', 'bc.id', '=', 'family_person.business_category')
@@ -860,6 +1026,11 @@ class FamilyPersonController extends commonController
         $isReview = $this->isReviewAccountUser();
         if ($isReview ? !in_array((int) $id, $this->reviewFamilyIds(), true)
             : (!$this->isModeratorOrAdmin() && in_array((int) $id, $this->reviewFamilyIds(), true))) {
+            return $this->successresponse(404, 'message', 'Family not found');
+        }
+
+        // families whose head still owes first-login setup are hidden from members
+        if (in_array((int) ($family->mainFamilyPersonId ?? 0), $this->hiddenPendingPersonIds(), true)) {
             return $this->successresponse(404, 'message', 'Family not found');
         }
 
@@ -1623,12 +1794,17 @@ class FamilyPersonController extends commonController
         // Fields the head can never change on their own record
         $headLockedFields = [
             'member_id', 'first_name', 'last_name', 'surname',
-            'relationship_id', 'shakh_id', 'gender', 'dob', 'age',
-            'grandfather_name',
+            'relationship_id', 'grandfather_name',
         ];
+        // dob / age / gender / shakh the head may fill ONCE when empty;
+        // afterwards they are admin-only like the rest.
+        $headFillOnceFields = ['shakh_id', 'shakh', 'gender', 'dob', 'age'];
         // On a head's record the locked fields are admin-only, no matter
-        // which family member is doing the edit.
+        // which family member is doing the edit. Fill-once is allowed only
+        // when the head edits their own record.
         $editingOwnHeadRecord = !$isAdmin && (int) $person->main_family_member === 1;
+        $isOwnHeadRecord = $editingOwnHeadRecord && $myPerson
+            && (int) $myPerson->id === (int) $person->id;
 
         $fields = [
             'first_name', 'last_name', 'surname', 'email', 'mobile',
@@ -1654,22 +1830,40 @@ class FamilyPersonController extends commonController
                 ? array_key_exists($field, $request->all())
                 : $request->has($field);
             if ($present) {
-                if ($editingOwnHeadRecord && in_array($field, $headLockedFields)) {
-                    continue;
+                if ($editingOwnHeadRecord) {
+                    if (in_array($field, $headLockedFields, true)) {
+                        continue;
+                    }
+                    // fill-once: allowed only on the head's own record while
+                    // the stored value is still empty (dob 0000-00-00, age 0
+                    // and empty strings count as empty)
+                    if (in_array($field, $headFillOnceFields, true)
+                        && !($isOwnHeadRecord && $this->isEmptyStoredValue($person->{$field} ?? null))) {
+                        continue;
+                    }
                 }
-                // email: admins only — even the person themselves can't
-                // change it here (new rule). Review-account emails are
-                // locked for everyone.
-                if ($field === 'email' && !$isAdmin) {
-                    continue;
+                // email: admins, moderators and the family head may change it
+                // (non-admins are already limited to their own family above).
+                // Sending back the saved email is a no-op, not a refusal.
+                if ($field === 'email') {
+                    $sent = strtolower(trim((string) $request->email));
+                    if ($sent !== strtolower((string) $person->email)) {
+                        $isHead = $myPerson && (int) $myPerson->main_family_member === 1;
+                        if (!$isAdmin && !$this->canModerate() && !$isHead) {
+                            return $this->successresponse(403, 'message',
+                                'Only an admin, moderator or the family head can change an email.');
+                        }
+                    }
                 }
                 $personData[$field] = $this->blankToNull($request->$field);
             }
         }
         $personData = $this->resolveShakhFields($request->all(), $personData);
 
-        // shakh_id is locked on the head's own record - keep the pair untouched
-        if ($editingOwnHeadRecord) {
+        // shakh pair stays untouched on a head record unless the head fills
+        // it for the first time while it is still empty
+        if ($editingOwnHeadRecord
+            && !($isOwnHeadRecord && $this->isEmptyStoredValue($person->shakh_id ?? null))) {
             unset($personData['shakh_id'], $personData['shakh']);
         }
 
@@ -1795,7 +1989,8 @@ class FamilyPersonController extends commonController
             return $this->successresponse(404, 'message', 'Family person not found');
         }
 
-        if ($this->reviewPersonContentBlocked($familyPerson->id)) {
+        if ($this->reviewPersonContentBlocked($familyPerson->id)
+            || in_array((int) $familyPerson->id, $this->hiddenPendingPersonIds(), true)) {
             return $this->successresponse(404, 'message', 'Family person not found');
         }
 

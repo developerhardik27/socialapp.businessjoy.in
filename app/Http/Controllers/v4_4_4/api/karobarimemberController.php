@@ -230,6 +230,10 @@ class karobarimemberController extends commonController
                 && !empty($this->reviewFamilyPersonIds()), function ($q) {
                 $q->whereNotIn('family_person.id', $this->reviewFamilyPersonIds());
             })
+            // setup-pending heads stay invisible until they finish setup
+            ->when(!empty($this->hiddenPendingPersonIds()), function ($q) {
+                $q->whereNotIn('family_person.id', $this->hiddenPendingPersonIds());
+            })
             ->select(
                 'family_person.*',
                 'fp_user.img',

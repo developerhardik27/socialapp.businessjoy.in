@@ -43,6 +43,48 @@ class CheckToken
             return response()->json(['error' => 'You are Unauthorized'], 401);
         }
 
+        // First-login gates: imported heads must finish setup, members added
+        // by a head must set their own password before anything else.
+        if ($dbToken->must_setup_login && !$this->setupAllowed($request)) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Please finish the first-login setup first.',
+                'must_setup_login' => true,
+            ], 200);
+        }
+
+        if ($dbToken->must_change_password && !$this->changePasswordAllowed($request)) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Please set your own password first.',
+                'must_change_password' => true,
+            ], 200);
+        }
+
         return $next($request);
+    }
+
+    /** Allowed while must_setup_login is set: setup APIs, state/city/shakh lists, logout. */
+    private function setupAllowed(Request $request): bool
+    {
+        $path = $request->path();
+        if (stripos($path, 'logout') !== false) {
+            return true;
+        }
+        if (strpos($path, 'api/setup/') === 0) {
+            return true;
+        }
+        if ($request->isMethod('GET') && preg_match('#^api/(state|city|shakh)(/|$)#', $path)) {
+            return true;
+        }
+        return false;
+    }
+
+    /** Allowed while must_change_password is set: changepassword + logout. */
+    private function changePasswordAllowed(Request $request): bool
+    {
+        $path = $request->path();
+        return stripos($path, 'logout') !== false
+            || strpos($path, 'api/user/changepassword') === 0;
     }
 }

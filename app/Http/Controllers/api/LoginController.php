@@ -193,6 +193,17 @@ class LoginController extends Controller
             ], 403);
         }
 
+        // Accounts that must finish first-login setup or set their own
+        // password can't use Google login until that is done.
+        if ($user->must_setup_login || $user->must_change_password) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Please log in with your email and password to finish the first-login setup.',
+                'must_setup_login' => (bool) $user->must_setup_login,
+                'must_change_password' => (bool) $user->must_change_password,
+            ], 403);
+        }
+
         return $this->completeLogin($user, $request, 'google');
     }
 
@@ -306,6 +317,8 @@ class LoginController extends Controller
                     'family_person_id' => $user->family_person_id,
                     'member_id' => $member_id,
                     'can_moderate' => (bool) ($user->can_moderate ?? false),
+                    'must_setup_login' => (bool) ($user->must_setup_login ?? false),
+                    'must_change_password' => (bool) ($user->must_change_password ?? false),
                 ],
                 'company' => [
                     'id' => $company->id,
@@ -540,6 +553,14 @@ class LoginController extends Controller
             return response()->json([
                 'status' => 403,
                 'message' => "This is a shared test account for app review and its password can't be changed."
+            ], 403);
+        }
+
+        // Accounts that must finish first-login setup can't use the reset link
+        if ($user->must_setup_login || $user->must_change_password) {
+            return response()->json([
+                'status' => 403,
+                'message' => 'Please finish the first-login setup first.'
             ], 403);
         }
 

@@ -374,6 +374,26 @@ class commonController extends Controller
     }
 
     /**
+     * family_person ids whose login still owes first-login setup.
+     * Hidden from every member-facing list until setup is done —
+     * only admins still see them.
+     */
+    protected function hiddenPendingPersonIds(): array
+    {
+        if ($this->isAppAdmin()) {
+            return [];
+        }
+        try {
+            return User::where('must_setup_login', 1)
+                ->where('is_deleted', 0)
+                ->whereNotNull('family_person_id')
+                ->pluck('family_person_id')->map(fn($id) => (int) $id)->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
      * Direct-ID access gate: true when the requested content must be
      * hidden — review-owned content for normal members, or real content
      * for a review account. $createdBy is the master user id.

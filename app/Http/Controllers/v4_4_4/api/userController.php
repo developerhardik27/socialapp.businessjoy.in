@@ -962,6 +962,11 @@ class userController extends commonController
             return $this->successresponse(403, 'message', "This is a shared test account for app review and its password can't be changed.");
         }
 
+        // normal members may only change their own password
+        if ((int) $id !== (int) $this->userId && !$this->isAppAdmin()) {
+            return $this->successresponse(403, 'message', 'You can only change your own password.');
+        }
+
         if (!Hash::check($request->current_password, $user->password)) {
             return $this->errorresponse(422, ["current_password" => ['Current password does not match']]);
         }
@@ -971,6 +976,7 @@ class userController extends commonController
         }
 
         $user->password = Hash::make($request->new_password);
+        $user->must_change_password = 0;
         $user->save();
         return $this->successresponse(200, 'message', 'Password changed successfully');
     }

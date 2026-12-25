@@ -582,6 +582,9 @@ class KarobarimeetingController extends commonController
                 function ($q) use ($reviewPersonIds) {
                     $q->whereNotIn('kraobari_member.familyPersonId', $reviewPersonIds);
                 })
+            ->when(!empty($this->hiddenPendingPersonIds()), function ($q) {
+                    $q->whereNotIn('kraobari_member.familyPersonId', $this->hiddenPendingPersonIds());
+                })
             ->leftJoin('family_person', 'family_person.id', '=', 'kraobari_member.familyPersonId')
             ->leftJoin('members', 'members.id', '=', 'kraobari_member.memberId')
             ->leftJoin('business_sub_category as bsc', 'bsc.id', '=', 'family_person.business_subcategory')

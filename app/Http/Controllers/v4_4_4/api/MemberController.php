@@ -106,6 +106,11 @@ class MemberController extends commonController
             } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
                 $members->whereNotIn('members.family_person_id', $reviewPersonIds);
             }
+            // setup-pending heads stay invisible until they finish setup
+            $pending = $this->hiddenPendingPersonIds();
+            if (!empty($pending)) {
+                $members->whereNotIn('members.family_person_id', $pending);
+            }
             $members = $members->get()->each(function ($member) {
                 $member->image_url = $member->img ? url('uploads/' . $member->img) : null;
                 $this->resolveMemberShakh($member);
@@ -139,7 +144,8 @@ class MemberController extends commonController
             if ($members->isEmpty()) {
                 return $this->successresponse(404, 'message', 'No Data Found');
             }
-            if ($this->reviewPersonContentBlocked($members->first()->family_person_id ?? null)) {
+            if ($this->reviewPersonContentBlocked($members->first()->family_person_id ?? null)
+                || in_array((int) ($members->first()->family_person_id ?? 0), $this->hiddenPendingPersonIds(), true)) {
                 return $this->successresponse(404, 'message', 'No Data Found');
             }
         return $this->successresponse(200, 'data', $members);
@@ -155,7 +161,8 @@ class MemberController extends commonController
             if (!$members) {
                 return $this->successresponse(404, 'message', 'No Data Found');
             }
-            if ($this->reviewPersonContentBlocked($members->family_person_id)) {
+            if ($this->reviewPersonContentBlocked($members->family_person_id)
+                || in_array((int) $members->family_person_id, $this->hiddenPendingPersonIds(), true)) {
                 return $this->successresponse(404, 'message', 'No Data Found');
             }
         $members->image_url = $members->img ? url('uploads/' . $members->img) : null;
@@ -244,11 +251,28 @@ class MemberController extends commonController
 
             if ($familyperson) {
 
-                // email: admins only. The review account's email is locked
-                // for everyone - keep the stored value in both cases.
+                // email: admins, moderators and the family head may change it
+                // (head/moderator only inside their own family). The review
+                // account's email is locked for everyone.
                 $linkedUser = User::where('family_person_id', $familyperson->id)->first();
-                if (!$this->isAppAdmin() || ($linkedUser && $linkedUser->is_review)) {
+                $sentEmail = $request->has('email') ? strtolower(trim((string) $request->email)) : null;
+                $savedEmail = strtolower((string) $familyperson->email);
+
+                if ($sentEmail === null || $sentEmail === $savedEmail) {
                     $personData['email'] = $familyperson->email;
+                } elseif ($linkedUser && $linkedUser->is_review) {
+                    return $this->successresponse(403, 'message', "This is a shared test account for app review and its email can't be changed.");
+                } else {
+                    $myFpId = User::where('id', $this->userId)->value('family_person_id');
+                    $myPerson = $myFpId ? $this->familyPersonModel::find($myFpId) : null;
+                    $sameFamily = $myPerson && (int) $myPerson->family_id === (int) $familyperson->family_id;
+                    $allowed = $this->isAppAdmin()
+                        || ($sameFamily && $this->canModerate())
+                        || ($sameFamily && (int) ($myPerson->main_family_member ?? 0) === 1);
+                    if (!$allowed) {
+                        return $this->successresponse(403, 'message',
+                            'Only an admin, moderator or the family head can change an email.');
+                    }
                 }
 
                 // grandfather_name is men-only

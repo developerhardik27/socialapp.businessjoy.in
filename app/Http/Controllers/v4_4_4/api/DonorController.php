@@ -333,6 +333,11 @@ class DonorController extends commonController
         } elseif (!empty($reviewPersonIds) && !$this->isModeratorOrAdmin()) {
             $personsQuery->whereNotIn('id', $reviewPersonIds);
         }
+        // heads who still owe first-login setup are invisible to members
+        $pending = $this->hiddenPendingPersonIds();
+        if (!empty($pending)) {
+            $personsQuery->whereNotIn('id', $pending);
+        }
         $persons = $personsQuery->get();
 
         $userImages = User::whereIn('family_person_id', $persons->pluck('id'))

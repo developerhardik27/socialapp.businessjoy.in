@@ -537,3 +537,56 @@ notification settings still respected). Normal members get nothing.
 
 **`loadkarobarimember`** — now returns `grandfather_name`, `blood_type`,
 `receipt_number`, `willing_to_donate` per member.
+
+---
+
+## First-login setup + password flows (API change list 4)
+
+**Login reply** — `data.user` now carries `must_setup_login` and
+`must_change_password` (both booleans). While `must_setup_login` is set only
+the setup APIs, `GET /state`, `GET /city`, `GET /shakh` and `POST
+/auth/logout` work — everything else returns `403 {"must_setup_login":true}`.
+While `must_change_password` is set only `POST /user/changepassword/{id}` and
+logout work. Google login is refused for both.
+
+**Setup (needs token):**
+
+| Step | API | Body |
+|------|-----|------|
+| a | `POST /api/setup/send-email-code` | `email` |
+| b | `POST /api/setup/verify-email-code` | `email`, `code` (6 digits) |
+| c | `POST /api/setup/complete` | `email`, `code`, `password`, `state_id`, `city_id`, `dob`, `gender`, `shakh_id` |
+
+Codes last 10 minutes, max 5 wrong tries. `complete` saves dob/gender/shakh
+only when the person has none, clears all sessions — log in again with the
+new email. Email already in use → 422.
+
+**Head adds member:** `POST /api/family/addmember` — head only (own
+family). Body: `first_name`, `last_name` (father), `grandfather_name`,
+`surname`, `relationship_id`, `mobile`, `password` (first password),
+optional `email` (default `<mobile>@gmail.com`), `dob`, `gender`,
+`shakh_id`, `blood_type`, `work_type`, `willing_to_donate`. The new login
+gets `must_change_password = true`.
+
+**Forgot password with a code (all users, no token):**
+
+| Step | API | Body |
+|------|-----|------|
+| 1 | `POST /api/auth/forgot-password-code` | `email` |
+| 2 | `POST /api/auth/verify-reset-code` | `email`, `code` |
+| 3 | `POST /api/auth/reset-password-code` | `email`, `code`, `password` |
+
+**Email rule:** only an admin, a moderator or the family head can change an
+email (head/moderator only inside their own family). Karobari and regular
+members cannot — not even their own. Sending the saved email again is
+accepted (profile-photo uploads send it).
+
+**Head fill-once:** `dob`, `gender`, `shakh` may be filled once on the
+head's own record while empty; afterwards admin-only.
+
+**Hidden until setup:** heads with `must_setup_login` don't appear in
+`persons`, `member`, `family`, `loadmemberforkarobari`,
+`loadkarobarimember` or `birthdays/today` — only admins see them.
+
+**`POST /user/changepassword/{id}`** — works for normal members, but only
+for their own `id` (admins may change any). Clears `must_change_password`.

@@ -64,10 +64,24 @@ Route::controller(LoginController::class)->prefix('auth')->group(function () {
     Route::post('/forgot-password', 'forgotPassword')->name('api.forgot.password');
 });
 
+// Forgot password with a 6-digit code (public, app flow)
+Route::controller(\App\Http\Controllers\api\LoginSetupController::class)->prefix('auth')->group(function () {
+    Route::post('/forgot-password-code', 'forgotPasswordCode')->name('api.forgot.password.code');
+    Route::post('/verify-reset-code', 'verifyResetCode')->name('api.verify.reset.code');
+    Route::post('/reset-password-code', 'resetPasswordCode')->name('api.reset.password.code');
+});
+
 // Protected Login API Routes (Auth required)
 Route::middleware(['checkToken'])->controller(LoginController::class)->prefix('auth')->group(function () {
     Route::get('/profile', 'profile')->name('api.profile');
     Route::post('/refresh-token', 'refreshToken')->name('api.refresh.token');
+});
+
+// First-login setup (requires token; gated to setup APIs by CheckToken)
+Route::middleware(['checkToken'])->controller(\App\Http\Controllers\api\LoginSetupController::class)->prefix('setup')->group(function () {
+    Route::post('/send-email-code', 'sendEmailCode')->name('setup.send.email.code');
+    Route::post('/verify-email-code', 'verifyEmailCode')->name('setup.verify.email.code');
+    Route::post('/complete', 'completeSetup')->name('setup.complete');
 });
 
 // middleware route group 
@@ -895,6 +909,7 @@ Route::middleware(['checkToken'])->group(function () {
         Route::get('/familyPerson/{id}/photo', 'familyPersonPhoto')->name('family.person.photo');
         Route::get('/family/edit/{id}', 'familyEdit')->name('family.edit');
         Route::put('/updatefamily/{id}', 'familyUpdate')->name('family.update');
+        Route::post('/family/addmember', 'addFamilyMember')->name('family.addmember');
         Route::put('/updatefamilyperson/{family_person_id}', 'updateFamilyPerson')->name('familyperson.update');
         Route::put('/deletefamily/{id}', 'familyDestroy')->name('family.destroy');
         Route::put('/deleteaccount', 'deleteaccount')->name('user.deleteaccount');
